@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "baseUrl": ".",
+    "paths": {
+      "@trs80/z80-base": ["vendor/trs80/packages/z80-base/src/index.ts"],
+      "@trs80/z80-inst": ["vendor/trs80/packages/z80-inst/src/index.ts"],
+      "@trs80/z80-asm": ["vendor/trs80/packages/z80-asm/src/index.ts"],
+      "@trs80/z80-disasm": ["vendor/trs80/packages/z80-disasm/src/index.ts"],
+      "@trs80/z80-emulator": ["vendor/trs80/packages/z80-emulator/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*", "scripts/**/*", "tests/**/*"]
+}
