@@ -1,14 +1,15 @@
 {
   "name": "mz80-net",
   "version": "1.0.0",
-  "main": "index.js",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "vendor/trs80/packages/*"
+  ],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build:rom": "tsx scripts/build-rom.ts",
+    "test": "vitest run"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
   "devDependencies": {
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
