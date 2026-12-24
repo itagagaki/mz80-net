@@ -35,7 +35,8 @@ export function buildMonitorRom(
   outSym = path.resolve('dist/monitor.sym.json')
 ): Uint8Array {
   const asm = new Asm(new NodeFileSystem());
-  const sourceFile = asm.assembleFile(entryAsm);
+  const normalizedEntry = entryAsm.replace(/\\/g, '/');
+  const sourceFile = asm.assembleFile(normalizedEntry);
 
   if (!sourceFile) {
     throw new Error(`Failed to load assembly file: ${entryAsm}`);
