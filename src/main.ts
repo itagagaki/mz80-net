@@ -10,7 +10,7 @@ const TSTATES_PER_FRAME = Math.floor(CPU_CLOCK_HZ / FPS);
 const VRAM_START = 0xd000;
 const VRAM_SIZE = 40 * 25;
 
-function fitCanvasToIntegerScale(canvas: HTMLCanvasElement, targetPhysicalWidth = 640): void {
+function fitCanvasToIntegerScale(canvas: HTMLCanvasElement, targetPhysicalWidth = 800): void {
   const dpr = window.devicePixelRatio || 1;
   // Calculate the magnification factor that produces an integer multiple of 320 physical pixels (e.g. 2x, 3x, etc.).
   const scale = Math.max(1, Math.round((targetPhysicalWidth * dpr) / 320));
