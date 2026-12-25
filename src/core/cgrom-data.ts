@@ -13,6 +13,26 @@ export const CGROM_GLYPHS: Record<number, readonly [string, string, string, stri
     '........',
     '........',
   ],
+  0x40: [ // Space
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+  ],
+  0x80: [ // Space
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+  ],
   0x01: [ // A
     '...##...',
     '..#..#..',
@@ -773,6 +793,284 @@ export const CGROM_GLYPHS: Record<number, readonly [string, string, string, stri
     '.######.',
     '........',
   ],
+
+  // 0x60: π
+  // 0x81: チ
+  // 0x82: コ
+  // 0x83: ソ
+  // 0x84: シ
+  // 0x85: イ
+  // 0x86: ハ
+  // 0x87: キ
+  // 0x88: ク
+  // 0x89: ニ
+  // 0x8a: マ
+  // 0x8b: ノ
+  // 0x8c: リ
+  // 0x8d: モ
+  // 0x8e: ミ
+  // 0x8f: ラ
+  // 0x90: セ
+  // 0x91: タ
+  // 0x92: ス
+  // 0x93: ト
+  // 0x94: カ
+  // 0x95: ナ
+  // 0x96: ヒ
+  // 0x97: テ
+  // 0x98: サ
+  // 0x99: ン
+  // 0x9a: ツ
+  // 0x9b: ロ
+  // 0x9c: ケ
+  // 0x9d: 「
+  // 0x9e: ァ
+  // 0x9f: ャ
+  // 0xa0: ワ
+  // 0xa1: ヌ
+  // 0xa2: フ
+  // 0xa3: ア
+  // 0xa4: ウ
+  // 0xa5: エ
+  // 0xa6: オ
+  // 0xa7: ヤ
+  // 0xa8: ユ
+  // 0xa9: ヨ
+  // 0xaa: ホ
+  // 0xab: ヘ
+  // 0xac: レ
+  // 0xad: メ
+  // 0xae: ル
+  // 0xaf: ネ
+  // 0xb0: ム
+  // 0xb1: 」
+  // 0xb2: ィ
+  // 0xb3: ュ
+  // 0xb4: ヲ
+  // 0xb5: 、
+  // 0xb6: ゥ
+  // 0xb7: ョ
+  // 0xb8: ゜
+  // 0xb9: dot
+  // 0xba: ェ
+  // 0xbb: ッ
+  // 0xbc: ゛
+  // 0xbd: 。
+  // 0xbe: ォ
+  // 0xbf: ー
+
+  // 0x41: spade
+  // 0x53: heart
+  // 0x44: diamond
+  // 0x46: club
+  // 0x47: filled circle
+  // 0x48: outline circle
+  // 0x49: negative filled circle
+  // 0x58: checkered pattern left half
+  // 0x5a: checkered pattern
+  // 0x43: filled square
+  // 0xef: negative checkered pattern
+  // 0x56: filled triangle top-left corner
+  // 0x42: filled triangle top-right corner
+  // 0x4e: filled triangle bottom-right corner
+  // 0x4d: filled triangle bottom-left corner
+  // 0x4b: rounded corner top-left
+  // 0x4c: rounded corner top-right
+  // 0x6f: rounded corner bottom-left
+  // 0x6e: rounded corner bottom-right
+  // 0x1c: square corner bottom-left
+  // 0x1d: square corner bottom-right
+  // 0x5c: square corner top-left
+  // 0x5d: square corner top-right
+
+  // 0x1b: ruled line crossing
+
+  // 0x1e: ruled line T left
+  // 0x1f: ruled line T bottom
+  // 0x5e: ruled line T right
+  // 0x5f: ruled line T top
+  // 0x78: ruled line horizontal
+  // 0x79: ruled line vertical
+
+  0x70: [ // horizontal line +0
+    '########',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+  ],
+  0x30: [ // horizontal line +1
+    '........',
+    '########',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+  ],
+  0x74: [ // horizontal line +2
+    '........',
+    '........',
+    '########',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+  ],
+  0x34: [ // horizontal line +3
+    '........',
+    '........',
+    '........',
+    '########',
+    '........',
+    '........',
+    '........',
+    '........',
+  ],
+  0x78: [ // horizontal line +4
+    '........',
+    '........',
+    '........',
+    '........',
+    '########',
+    '........',
+    '........',
+    '........',
+  ],
+  0x38: [ // horizontal line +5
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '########',
+    '........',
+    '........',
+  ],
+  0x7c: [ // horizontal line +6
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '########',
+    '........',
+  ],
+  0x3c: [ // horizontal line +7
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '########',
+  ],
+  0x71: [ // vertical line +0
+    '#.......',
+    '#.......',
+    '#.......',
+    '#.......',
+    '#.......',
+    '#.......',
+    '#.......',
+    '#.......',
+  ],
+  0x31: [ // vertical line +1
+    '.#......',
+    '.#......',
+    '.#......',
+    '.#......',
+    '.#......',
+    '.#......',
+    '.#......',
+    '.#......',
+  ],
+  0x75: [ // vertical line +2
+    '..#.....',
+    '..#.....',
+    '..#.....',
+    '..#.....',
+    '..#.....',
+    '..#.....',
+    '..#.....',
+    '..#.....',
+  ],
+  0x35: [ // vertical line +3
+    '...#....',
+    '...#....',
+    '...#....',
+    '...#....',
+    '...#....',
+    '...#....',
+    '...#....',
+    '...#....',
+  ],
+  0x79: [ // vertical line +4
+    '....#...',
+    '....#...',
+    '....#...',
+    '....#...',
+    '....#...',
+    '....#...',
+    '....#...',
+    '....#...',
+  ],
+  0x39: [ // vertical line +5
+    '.....#..',
+    '.....#..',
+    '.....#..',
+    '.....#..',
+    '.....#..',
+    '.....#..',
+    '.....#..',
+    '.....#..',
+  ],
+  0x7d: [ // vertical line +6
+    '......#.',
+    '......#.',
+    '......#.',
+    '......#.',
+    '......#.',
+    '......#.',
+    '......#.',
+    '......#.',
+  ],
+  0x3d: [ // vertical line +7
+    '.......#',
+    '.......#',
+    '.......#',
+    '.......#',
+    '.......#',
+    '.......#',
+    '.......#',
+    '.......#',
+  ],
+
+  // 0x45: arrow left
+  // 0x50: arrow up
+  // 0xc0: load
+  // 0xc1: negative arrow down
+  // 0xc2: negative arrow up
+  // 0xc3: negative arrow right
+  // 0xc4: negative arrow left
+  // 0xc5: negative home
+  // 0xc6: negative clr
+  // 0xc7: UFO
+  // 0xc8: F1 right
+  // 0xc9: F1 up
+  // 0xca: human up
+  // 0xcb: human left
+  // 0xcc: human right
+  // 0xcd: human down
+  // 0xce: filled face
+  // 0xcf: outline face
   0xdf: [ // snake
     '##......',
     '##......',
@@ -783,6 +1081,19 @@ export const CGROM_GLYPHS: Record<number, readonly [string, string, string, stri
     '..#...#.',
     '........',
   ],
+
+  // 0xe3: resistance horizontal
+  // 0xee: resistance vertical
+  // 0xec: capacitor horizontal
+  // 0xed: capacitor vertical
+  // 0xe4: inductor left
+  // 0xe5: inductor middle
+  // 0xe6: inductor right
+  // 0xe7: diode to right
+  // 0xe8: diode to left
+  // 0xe9: transistor NPN
+  // 0xea: transistor PNP
+
 
   // fallback for undefined characters: a box frame for visual confirmation ($FF)
   0xff: [
