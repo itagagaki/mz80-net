@@ -7,6 +7,9 @@ const CPU_CLOCK_HZ = 2_000_000; // MZ-80K: 2.0 MHz
 const FPS = 60;
 const TSTATES_PER_FRAME = Math.floor(CPU_CLOCK_HZ / FPS);
 
+const VRAM_START = 0xd000;
+const VRAM_SIZE = 40 * 25;
+
 function fitCanvasToIntegerScale(canvas: HTMLCanvasElement, targetPhysicalWidth = 640): void {
   const dpr = window.devicePixelRatio || 1;
   // Calculate the magnification factor that produces an integer multiple of 320 physical pixels (e.g. 2x, 3x, etc.).
@@ -41,7 +44,7 @@ async function bootstrap(): Promise<void> {
   const renderer = new CrtRenderer(canvas);
 
   if (statusEl) {
-    statusEl.textContent = 'MZ-80K Running (2.0 MHz)';
+    statusEl.textContent = 'MZ-80K Running (2.0 MHz) ** UNDER CONSTRUCTION **';
   }
 
   // 3. 60fps main loop
@@ -55,7 +58,7 @@ async function bootstrap(): Promise<void> {
     }
 
     // Extract and render the VRAM ($D000 - $D3E7)
-    const vram = hal.memory.subarray(0xd000, 0xd000 + 1000);
+    const vram = hal.memory.subarray(VRAM_START, VRAM_START + VRAM_SIZE);
     renderer.render(vram, cgrom);
 
     requestAnimationFrame(frame);

@@ -48,6 +48,6 @@ COLD_START:
 BANNER_MSG:
         .db "**  MONITOR MZ80.NET-1002  **", $0D
 TEST_MSG:
-        .db "CGROM TEST: ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:;-+=*/#$", $DC, $DD, $DE, $DF, $0D
+        .db "CGROM TEST: ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:;-+=*/#$", $DC, $DD, $DE, $DF, $0D
 
         include "screen.asm"
