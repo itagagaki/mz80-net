@@ -4,52 +4,52 @@
 ; SP-1002 compatible monitor call jump table
 ; ==========================================
 MONITOR:
-        JP COLD_START           ; $0000: Cold start
-GETL:
-        RET                     ; $0003: (Unimplemented stub)
-        NOP
-        NOP
-LETNL:
-        JP SCR_LETNL            ; $0006: Line feed
-NL:
-        JP SCR_NL               ; $0009: Conditional line feed
-PRNTS:
-        JP SCR_PRNTS            ; $000C: Output space
-PRNTT:
-        JP SCR_PRNTT            ; $000F: Output tab
-PRNT:
-        JP SCR_PRNT             ; $0012: Output 1 character (A=ASCII)
-MSG:
-        JP SCR_MSG              ; $0015: Output string (DE=first, $0D terminated)
-MSGX:
-        JP SCR_MSGX             ; $0018: Output string (ignore control codes)
-GETKY:
-        XOR A                   ; $001B: (Unimplemented stub)
-        RET
-        NOP
-BRKEY:
-        OR $FF                  ; $001E: (Unimplemented stub: Z=0)
-        RET
+        JP      COLD_START      ; $0000: Cold start
+JP_GETL:
+        JP      GETL            ; $0003: (Unimplemented stub)
+JP_LETNL:
+        JP      LETNL       ; $0006: Line feed
+JP_NL:
+        JP      NL          ; $0009: Conditional line feed
+JP_PRNTS:
+        JP      PRNTS       ; $000C: Output space
+JP_PRNTT:
+        JP      PRNTT       ; $000F: Output tab
+JP_PRNT:
+        JP      PRNT        ; $0012: Output 1 character (A=ASCII)
+JP_MSG:
+        JP      MSG         ; $0015: Output string (DE=first, $0D terminated)
+JP_MSGX:
+        JP      MSGX        ; $0018: Output string (ignore control codes)
+JP_GETKY:
+        JP      GETKY           ; $001B: Get key from keyboard
+JP_BRKEY:
+        JP      BRKEY           ; $001E: Check if BREAK key is pressed
 
 ; ==========================================
 ; Cold start
 ; ==========================================
+INP_BUF         equ     01180h          ; Line input buffer (80 bytes)
+
 COLD_START:
-        DI
-        LD SP, $10F0
-        CALL SCR_CLEAR          ; Clear screen & initialize cursor (0,0)
-        LD DE, BANNER_MSG
-        CALL MSG                ; Display banner
-        CALL LETNL
-        LD DE, TEST_MSG
-        CALL MSG                ; Display test message
-        HALT                    ; Halt for testing (to be changed to command loop later)
+        di
+        ld      sp, $10F0
+        call    CLS             ; Clear screen & initialize cursor (0,0)
+        ld      de, BANNER_MSG
+        call    MSG             ; Display banner
+CMD_LOOP:
+        ld      a, '*'          ; Print prompt '*'
+        call    PRNT
+        ld      de, INP_BUF
+        call    GETL            ; Wait for user input + echo
+        jr      CMD_LOOP        ; Next prompt (command parser comes next!)
 
 BANNER_MSG:
-        .db "**  MONITOR MZ80.NET-1002  **", $0D
+        .db     "**  MONITOR MZ80.NET-1002  **", $0D
 TEST_MSG:
-        .db "CGROM TEST: ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,:;'", $22, "()[]<>@-+=*/\%&#$"
-        .db $D0, $D1, $D2, $D3, $D4, $D5,$D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF
-        .db $0D
+        .db     "CGROM TEST: ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,:;'", $22, "()[]<>@-+=*/\%&#$"
+        .db     $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF
+        .db     $0D
 
         include "screen.asm"
+        include "keyboard.asm"

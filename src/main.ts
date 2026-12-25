@@ -43,6 +43,18 @@ async function bootstrap(): Promise<void> {
   const cpu = new Z80(hal);
   const renderer = new CrtRenderer(canvas);
 
+  window.addEventListener('keydown', (e) => {
+    e.preventDefault();
+    // if (e.repeat || e.key === 'Process') return;
+    // console.log('DOWN:', { code: e.code, key: e.key, shift: e.shiftKey });
+    hal.keyDown(e.code, e.key);
+  });
+  window.addEventListener('keyup', (e) => {
+    e.preventDefault();
+    // console.log('UP:', { code: e.code, key: e.key, shift: e.shiftKey });
+    hal.keyUp(e.code);
+  });
+
   if (statusEl) {
     statusEl.textContent = 'MZ-80K Running (2.0 MHz) ** UNDER CONSTRUCTION **';
   }
