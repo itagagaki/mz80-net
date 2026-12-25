@@ -8,12 +8,15 @@
   ],
   "scripts": {
     "build:rom": "tsx scripts/build-rom.ts",
+    "dev": "npm run build:rom && vite",
+    "build": "npm run build:rom && vite build",
     "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }

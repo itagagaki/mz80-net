@@ -1,4 +1,6 @@
 node_modules/
 dist/
+public/monitor.rom
+public/monitor.sym.json
 .DS_Store
 *~

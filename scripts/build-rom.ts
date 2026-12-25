@@ -31,8 +31,8 @@ class NodeFileSystem implements FileSystem {
 
 export function buildMonitorRom(
   entryAsm = path.resolve('monitor/main.asm'),
-  outRom = path.resolve('dist/monitor.rom'),
-  outSym = path.resolve('dist/monitor.sym.json')
+  outRom = path.resolve('public/monitor.rom'),
+  outSym = path.resolve('public/monitor.sym.json')
 ): Uint8Array {
   const asm = new Asm(new NodeFileSystem());
   const normalizedEntry = entryAsm.replace(/\\/g, '/');
