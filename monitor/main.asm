@@ -40,9 +40,14 @@ COLD_START:
         CALL SCR_CLEAR          ; Clear screen & initialize cursor (0,0)
         LD DE, BANNER_MSG
         CALL MSG                ; Display banner
+        CALL LETNL
+        LD DE, TEST_MSG
+        CALL MSG                ; Display test message
         HALT                    ; Halt for testing (to be changed to command loop later)
 
 BANNER_MSG:
         .db "**  MONITOR MZ80.NET-1002  **", $0D
+TEST_MSG:
+        .db "CGROM TEST: ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:;-+=*/#$", $DC, $DD, $DE, $DF, $0D
 
         include "screen.asm"

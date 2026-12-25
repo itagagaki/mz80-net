@@ -107,7 +107,12 @@ SCR_PRNT:
         jr      z, prnt_cr
         cp      $0C                     ; CLS -> clear screen
         jr      z, prnt_cls
+        bit     7, a                    ; Check if character is a display code
+        jr      z, prnt_ascii
+        ld      c, a                    ; Assume character is a display code
+        jr      prnt_write_vram         ; Write to VRAM as is
 
+prnt_ascii:
         ; Convert ASCII ($20..$5F) to MZ-80K Display Code
         cp      $20
         jr      c, prnt_done            ; Ignore other control codes
@@ -121,7 +126,7 @@ prnt_lookup:
         ld      hl, ASCII_TO_DISP
         add     hl, de
         ld      c, (hl)                 ; C = Display code
-
+prnt_write_vram:
         ; Calculate VRAM address: VRAM_BASE + (DSP_Y * 40) + DSP_X
         ld      a, (DSP_Y)
         ld      l, a
