@@ -37,8 +37,8 @@ export const CGROM_GLYPHS: Record<number, readonly [string, string, string, stri
     '...##...',
     '..#..#..',
     '.#....#.',
-    '.######.',
     '.#....#.',
+    '.######.',
     '.#....#.',
     '.#....#.',
     '........',
@@ -247,7 +247,7 @@ export const CGROM_GLYPHS: Record<number, readonly [string, string, string, stri
     '.#....#.',
     '.#....#.',
     '.#....#.',
-    '.#....#.',
+    '..#..#..',
     '..#..#..',
     '...##...',
     '...##...',
@@ -274,13 +274,13 @@ export const CGROM_GLYPHS: Record<number, readonly [string, string, string, stri
     '........',
   ],
   0x19: [ // Y
-    '.#....#.',
-    '.#....#.',
-    '.#....#.',
-    '..#####.',
-    '......#.',
-    '......#.',
-    '..####..',
+    '.#...#..',
+    '.#...#..',
+    '.#...#..',
+    '..###...',
+    '...#....',
+    '...#....',
+    '...#....',
     '........',
   ],
   0x1a: [ // Z
@@ -867,13 +867,86 @@ export const CGROM_GLYPHS: Record<number, readonly [string, string, string, stri
   // 0x48: outline circle
   // 0x49: negative filled circle
   // 0x58: checkered pattern left half
-  // 0x5a: checkered pattern
-  // 0x43: filled square
-  // 0xef: negative checkered pattern
-  // 0x56: filled triangle top-left corner
-  // 0x42: filled triangle top-right corner
-  // 0x4e: filled triangle bottom-right corner
-  // 0x4d: filled triangle bottom-left corner
+  0x58: [ // checkered pattern left half
+    '#.#.....',
+    '.#.#....',
+    '#.#.....',
+    '.#.#....',
+    '#.#.....',
+    '.#.#....',
+    '#.#.....',
+    '.#.#....',
+  ],
+  0x5a: [ // checkered pattern
+    '#.#.#.#.',
+    '.#.#.#.#',
+    '#.#.#.#.',
+    '.#.#.#.#',
+    '#.#.#.#.',
+    '.#.#.#.#',
+    '#.#.#.#.',
+    '.#.#.#.#',
+  ],
+  0xef: [ // negative checkered pattern
+    '.#.#.#.#',
+    '#.#.#.#.',
+    '.#.#.#.#',
+    '#.#.#.#.',
+    '.#.#.#.#',
+    '#.#.#.#.',
+    '.#.#.#.#',
+    '#.#.#.#.',
+  ],
+  0x43: [ // filled square
+    '########',
+    '########',
+    '########',
+    '########',
+    '########',
+    '########',
+    '########',
+    '########',
+  ],
+  0x56: [ // filled triangle top-left corner
+    '########',
+    '#######.',
+    '######..',
+    '#####...',
+    '####....',
+    '###.....',
+    '##......',
+    '#.......',
+  ],
+  0x42: [ // filled triangle top-right corner
+    '########',
+    '.#######',
+    '..######',
+    '...#####',
+    '....####',
+    '.....###',
+    '......##',
+    '.......#',
+  ],
+  0x4e: [ // filled triangle bottom-right corner
+    '.......#',
+    '......##',
+    '.....###',
+    '....####',
+    '...#####',
+    '..######',
+    '.#######',
+    '########',
+  ],
+  0x4d: [ // filled triangle bottom-left corner
+    '#.......',
+    '##......',
+    '###.....',
+    '####....',
+    '#####...',
+    '######..',
+    '#######.',
+    '########',
+  ],
   // 0x4b: rounded corner top-left
   // 0x4c: rounded corner top-right
   // 0x6f: rounded corner bottom-left
