@@ -1,16 +1,6 @@
 ; ==============================================================================
 ; screen.asm - MZ-80K VRAM & Cursor Control
 ; ==============================================================================
-VRAM_BASE       equ     $D000
-VRAM_SIZE       equ     1000            ; 40 x 25
-DSP_X           equ     $1171           ; Cursor X (0..39)
-DSP_Y           equ     $1172           ; Cursor Y (0..24)
-CURSOR_CHAR     equ     $1173           ; Saved char under cursor
-BLINK_CNT       equ     $1174           ; Frame counter for blink
-CURSOR_STAT     equ     $1175           ; 0 = hidden, 1 = visible
-CURSOR_GLYPH    equ     $EF             ; Negative checkered block cursor display code
-PORT_C          equ     $E002           ; 8255 Port C (Bit 7 = /VBLK)
-
 ; ------------------------------------------------------------------------------
 ; CLS: Clear VRAM ($00 = Space) and reset cursor to (0,0)
 ; HOME: Reset cursor to (0,0)
@@ -32,8 +22,8 @@ HOME:
         call    CURSOR_OFF
         push    af
         xor     a
-        ld      (DSP_X), a
-        ld      (DSP_Y), a
+        ld      (DSPX), a
+        ld      (DSPY), a
         pop     af
         jp      CURSOR_ON
 
@@ -44,15 +34,15 @@ LETNL:
         call    CURSOR_OFF
         push    af
         xor     a
-        ld      (DSP_X), a
-        ld      a, (DSP_Y)
+        ld      (DSPX), a
+        ld      a, (DSPY)
         inc     a
         cp      25
         jr      c, letnl_save
         call    SCROLL_UP
         ld      a, 24
 letnl_save:
-        ld      (DSP_Y), a
+        ld      (DSPY), a
         pop     af
         jp      CURSOR_ON
 
@@ -137,7 +127,7 @@ prnt_lookup:
 prnt_write_vram:
         call    CURSOR_OFF
         ; Calculate VRAM address: VRAM_BASE + (DSP_Y * 40) + DSP_X
-        ld      a, (DSP_Y)
+        ld      a, (DSPY)
         ld      l, a
         ld      h, $00
         add     hl, hl                  ; * 2
@@ -148,7 +138,7 @@ prnt_write_vram:
         add     hl, hl                  ; * 16
         add     hl, hl                  ; * 32
         add     hl, de                  ; HL = Y * 40
-        ld      a, (DSP_X)
+        ld      a, (DSPX)
         ld      e, a
         ld      d, $00
         add     hl, de
@@ -157,7 +147,7 @@ prnt_write_vram:
         ld      (hl), c                 ; Write display code to VRAM
 
         ; Advance cursor X
-        ld      a, (DSP_X)
+        ld      a, (DSPX)
         inc     a
         cp      40
         jr      c, prnt_save_x
@@ -183,52 +173,52 @@ prnt_control:
         jr      prnt_exit               ; Ignore other control codes
 
 prnt_right:
-        ld      a, (DSP_X)
+        ld      a, (DSPX)
         inc     a
         cp      40
         jr      c, prnt_save_x_after_cursor_off
         jr      prnt_cr
 
 prnt_left:
-        ld      a, (DSP_X)
+        ld      a, (DSPX)
         or      a
         jr      z, prnt_left_wrap
         dec     a
 prnt_save_x_after_cursor_off:
         call    CURSOR_OFF
 prnt_save_x:
-        ld      (DSP_X), a
+        ld      (DSPX), a
         jr      prnt_done
 
 prnt_left_wrap:
-        ld      a, (DSP_Y)
+        ld      a, (DSPY)
         or      a
         jr      z, prnt_exit
         call    CURSOR_OFF
         dec     a
-        ld      (DSP_Y), a
+        ld      (DSPY), a
         ld      a, 39
         jr      prnt_save_x
 
 prnt_up:
-        ld      a, (DSP_Y)
+        ld      a, (DSPY)
         or      a
         jr      z, prnt_exit
         dec     a
         call    CURSOR_OFF
-        ld      (DSP_Y), a
+        ld      (DSPY), a
         jr      prnt_done
 
 prnt_down:
         call    CURSOR_OFF
-        ld      a, (DSP_Y)
+        ld      a, (DSPY)
         inc     a
         cp      25
         jr      c, prnt_save_y
         call    SCROLL_UP
         ld      a, 24
 prnt_save_y:
-        ld      (DSP_Y), a
+        ld      (DSPY), a
 prnt_done:
         call    CURSOR_ON
 prnt_exit:
@@ -256,7 +246,7 @@ MSGX:
 ; ------------------------------------------------------------------------------
 CALC_CURSOR_ADDR:
         push    de
-        ld      a, (DSP_Y)
+        ld      a, (DSPY)
         ld      l, a
         ld      h, 00h
         add     hl, hl                  ; * 2
@@ -267,7 +257,7 @@ CALC_CURSOR_ADDR:
         add     hl, hl                  ; * 16
         add     hl, hl                  ; * 32
         add     hl, de                  ; HL = Y * 40
-        ld      a, (DSP_X)
+        ld      a, (DSPX)
         ld      e, a
         ld      d, 00h
         add     hl, de

@@ -1,18 +1,12 @@
 ; ==============================================================================
 ; keyboard.asm - MZ-80K 8255 PPI Keyboard Scan (Part 1: BRKEY & GETKY)
 ; ==============================================================================
-KEY_PA          equ     0E000h          ; 8255 Port A (Row select 0..9)
-KEY_PB          equ     0E001h          ; 8255 Port B (Column bits, active low)
-LAST_KEY        equ     01176h          ; Previous key code for edge detection
-
-LINE_BUF_MAX    equ     79              ; Max chars per line (2 lines - 1)
-
 ; ------------------------------------------------------------------------------
 ; BRKEY ($001E): Check if BREAK (Row 8, Bit 7) is pressed -> Z=1 if pressed
 ; ------------------------------------------------------------------------------
 BRKEY:
         push    af
-        ld      a, 08h
+        ld      a, $08
         ld      (KEY_PA), a
         ld      a, (KEY_PB)
         bit     7, a                    ; Bit 7 = 0 when pressed -> Z=1
@@ -28,22 +22,22 @@ GETKY:
         push    hl
 
         ; Check SHIFT state (Row 8, Bit 0) -> C = 0 (unshifted) or 80 (shifted)
-        ld      a, 08h
+        ld      a, $08
         ld      (KEY_PA), a
         ld      a, (KEY_PB)
-        ld      c, 00h
+        ld      c, 0
         bit     0, a
         jr      nz, scan_start
         ld      c, 80                   ; Offset to shifted table
 
 scan_start:
-        ld      b, 00h                  ; B = Row counter (0..9)
+        ld      b, 0                    ; B = Row counter (0..9)
 scan_row_loop:
         ld      a, b
         ld      (KEY_PA), a
         ld      a, (KEY_PB)
         ld      d, a
-        ld      e, 00h                  ; E = Bit index (0..7)
+        ld      e, 0                    ; E = Bit index (0..7)
 
 scan_bit_loop:
         bit     0, d
@@ -51,12 +45,12 @@ scan_bit_loop:
 
         ; Ignore modifier keys (Row 8: Bit 0=SHIFT, Bit 6=CTRL)
         ld      a, b
-        cp      08h
+        cp      8
         jr      nz, found_key
         ld      a, e
-        cp      00h
+        cp      0
         jr      z, next_bit
-        cp      06h
+        cp      6
         jr      z, next_bit
 
 found_key:
@@ -64,7 +58,7 @@ found_key:
         ld      a, 08h
         ld      (KEY_PA), a
         ld      a, (KEY_PB)
-        ld      c, 00h
+        ld      c, 0
         bit     0, a
         jr      nz, calc_key_idx
         ld      c, 80
@@ -86,7 +80,7 @@ calc_key_idx:
         add     a, e
         add     a, c
         ld      l, a
-        ld      h, 00h
+        ld      h, $00
         ld      de, KEY_TABLE
         add     hl, de
         ld      a, (hl)
@@ -97,7 +91,7 @@ next_bit:
         srl     d
         inc     e
         ld      a, e
-        cp      08h
+        cp      8
         jr      c, scan_bit_loop
 
         inc     b
@@ -121,25 +115,25 @@ KEY_TABLE:
         db      "87654321"                      ; Row 0: b0=8 .. b7=1
         db      "IUYTREWQ"                      ; Row 1: b0=I,b1=U,b2=Y,b3=T,b4=R,b5=E,b6=W,b7=Q
         db      "KJHFGDSA"                      ; Row 2: b0=K .. b7=A
-        db      "MNBVCXZ", 00h                  ; Row 3: b0=M .. b6=Z, b7=none
+        db      "MNBVCXZ", $00                  ; Row 3: b0=M .. b6=Z, b7=none
         db      "=-09@^PO"                      ; Row 4: b0==,b1=-,b2=0,b3=9,b4=@,b5=^,b6=P,b7=O
-        db      00h, 00h, 00h, 00h, "[", ":", ";", "L"  ; Row 5: b4=[,b5=:,b6=;,b7=L
-        db      00h, 00h, 00h, 00h, "]", "/", ".", ","  ; Row 6: b4=],b5=/,b6=.,b7=,
-        db      00h, 00h, 00h, 00h, 00h, 00h, 00h, 00h  ; Row 7
-        db      00h, 00h, 00h, 11h, 00h, 00h, 00h, 00h  ; Row 8
-        db      0Dh, 00h, 13h, 00h, " ", 15h, 00h, 08h  ; Row 9: b0=CR,b4=SPC,b7=DEL
+        db      $00, $00, $00, $00, "[", ":", ";", "L"  ; Row 5: b4=[,b5=:,b6=;,b7=L
+        db      $00, $00, $00, $00, "]", "/", ".", ","  ; Row 6: b4=],b5=/,b6=.,b7=,
+        db      $00, $00, $00, $00, $00, $00, $00, $00  ; Row 7
+        db      $00, $00, $00, $11, $00, $00, $00, $00  ; Row 8
+        db      $0D, $00, $13, $00, " ", $15, $00, $08  ; Row 9: b0=CR,b4=SPC,b7=DEL
 
         ; --- Shifted (Row 0..9, Bit 0..7) ---
-        db      "('&%$#", 22h, "!"              ; Row 0: b0=( .. b6=!, b7="
+        db      "('&%$#", $22, "!"              ; Row 0: b0=( .. b6=!, b7="
         db      "IUYTREWQ"                      ; Row 1
         db      "KJHFGDSA"                      ; Row 2
-        db      "MNBVCXZ", 00h                  ; Row 3
+        db      "MNBVCXZ", $00                  ; Row 3
         db      "=-0)@^PO"                      ; Row 4: b3=Shift+9=')'
-        db      00h, 00h, 00h, 00h, "[", "*", "+", "L"  ; Row 5: b5=*, b6=+
-        db      00h, 00h, 00h, 00h, "]", "?", ">", "<"  ; Row 6: b5=?, b6=>, b7=<
-        db      00h, 00h, 00h, 00h, 00h, 00h, 00h, 00h  ; Row 7
-        db      00h, 00h, 00h, 12h, 00h, 00h, 00h, 1Bh  ; Row 8
-        db      0Dh, 00h, 14h, 00h, " ", 0ch, 00h, 08h  ; Row 9
+        db      $00, $00, $00, $00, "[", "*", "+", "L"  ; Row 5: b5=*, b6=+
+        db      $00, $00, $00, $00, "]", "?", ">", "<"  ; Row 6: b5=?, b6=>, b7=<
+        db      $00, $00, $00, $00, $00, $00, $00, $00  ; Row 7
+        db      $00, $00, $00, $12, $00, $00, $00, $1B  ; Row 8
+        db      $0D, $00, $14, $00, " ", $0C, $00, $16  ; Row 9
 
 ; ------------------------------------------------------------------------------
 ; GETL ($0003): Read a line into buffer pointed by DE, terminated by $0D
@@ -148,7 +142,7 @@ GETL:
         push    bc
         push    de
         push    hl
-        ld      b, 00h                  ; B = Current character count
+        ld      b, 0                    ; B = Current character count
 
 getl_loop:
         call    BLINK_STEP              ; Blink cursor while waiting
@@ -161,19 +155,19 @@ getl_loop:
         jr      z, getl_loop            ; Key released (A = 0) -> continue
 
         ; Check special keys
-        cp      0Dh                     ; CR (Enter)
+        cp      $0D                     ; CR (Enter)
         jr      z, getl_cr
-        cp      08h                     ; DEL (Backspace)
+        cp      $08                     ; DEL (Backspace)
         jr      z, getl_del
-        cp      1Bh                     ; BREAK (Shift+Escape)
+        cp      $1B                     ; BREAK (Shift+Escape)
         jr      z, getl_break
 
         ; Normal printable character ($20..$7F)
-        cp      20h
+        cp      $20
         jr      c, getl_echo
         ld      c, a                    ; Save char in C
         ld      a, b
-        cp      LINE_BUF_MAX
+        cp      BUFFER_SIZE - 1
         jr      nc, getl_loop           ; Buffer full -> ignore
 
         call    CURSOR_OFF
@@ -198,7 +192,7 @@ getl_break:
         call    CURSOR_OFF
         pop     hl
         pop     de                      ; Restore original buffer start
-        ld      a, 1Bh
+        ld      a, $1B
         ld      (de), a                 ; Store $1B at start of buffer
         call    LETNL
         pop     bc
@@ -206,7 +200,7 @@ getl_break:
 
 getl_cr:
         call    CURSOR_OFF
-        ld      a, 0Dh
+        ld      a, $0D
         ld      (de), a                 ; Terminate buffer with $0D
         call    LETNL
         pop     hl
@@ -221,20 +215,20 @@ BACKSPACE_CHAR:
         call    CURSOR_OFF
         push    af
         push    hl
-        ld      a, (DSP_X)
+        ld      a, (DSPX)
         or      a
         jr      nz, bs_dec_x
-        ld      a, (DSP_Y)
+        ld      a, (DSPY)
         or      a
         jr      z, bs_done              ; Already at (0, 0)
         dec     a
-        ld      (DSP_Y), a
+        ld      (DSPY), a
         ld      a, 40
 bs_dec_x:
         dec     a
-        ld      (DSP_X), a
+        ld      (DSPX), a
         call    CALC_CURSOR_ADDR
-        ld      (hl), 00h               ; Clear cell with space ($00)
+        ld      (hl), $00               ; Clear cell with space ($00)
 bs_done:
         pop     hl
         pop     af

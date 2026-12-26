@@ -1,3 +1,5 @@
+        include "definitions.asm"
+
         .org $0000
 
 ; ==========================================
@@ -6,21 +8,21 @@
 MONITOR:
         JP      COLD_START      ; $0000: Cold start
 JP_GETL:
-        JP      GETL            ; $0003: (Unimplemented stub)
+        JP      GETL            ; $0003: Get line into buffer (DE=buffer start)
 JP_LETNL:
-        JP      LETNL       ; $0006: Line feed
+        JP      LETNL           ; $0006: Line feed
 JP_NL:
-        JP      NL          ; $0009: Conditional line feed
+        JP      NL              ; $0009: Conditional line feed
 JP_PRNTS:
-        JP      PRNTS       ; $000C: Output space
+        JP      PRNTS           ; $000C: Output space
 JP_PRNTT:
-        JP      PRNTT       ; $000F: Output tab
+        JP      PRNTT           ; $000F: Output tab
 JP_PRNT:
-        JP      PRNT        ; $0012: Output 1 character (A=ASCII)
+        JP      PRNT            ; $0012: Output 1 character (A=ASCII)
 JP_MSG:
-        JP      MSG         ; $0015: Output string (DE=first, $0D terminated)
+        JP      MSG             ; $0015: Output string (DE=first, $0D terminated)
 JP_MSGX:
-        JP      MSGX        ; $0018: Output string (ignore control codes)
+        JP      MSGX            ; $0018: Output string (ignore control codes)
 JP_GETKY:
         JP      GETKY           ; $001B: Get key from keyboard
 JP_BRKEY:
@@ -29,8 +31,6 @@ JP_BRKEY:
 ; ==========================================
 ; Cold start
 ; ==========================================
-INP_BUF         equ     01180h          ; Line input buffer (80 bytes)
-
 COLD_START:
         di
         ld      sp, $10F0
@@ -40,7 +40,7 @@ COLD_START:
 CMD_LOOP:
         ld      a, '*'          ; Print prompt '*'
         call    PRNT
-        ld      de, INP_BUF
+        ld      de, BUFFER
         call    GETL            ; Wait for user input + echo
         jr      CMD_LOOP        ; Next prompt (command parser comes next!)
 

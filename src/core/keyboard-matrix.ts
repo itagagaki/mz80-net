@@ -11,8 +11,10 @@ export const CODE_MAP: Record<string, MatrixPos> = {
   ControlLeft: { row: 8, bit: 6 },
   Space: { row: 9, bit: 4 },
   Enter: { row: 9, bit: 0 },
-  Backspace: { row: 9, bit: 7, shift: false }, // DEL/INS
+  Backspace: { row: 9, bit: 7, shift: false }, // DEL
   Home: { row: 9, bit: 5 },      // HOME/CLR
+  Delete: { row: 9, bit: 7 }, // DEL/INS
+  Insert: { row: 9, bit: 7, shift: true }, // INS
   Escape: { row: 8, bit: 7 },    // BREAK
   ArrowRight: { row: 8, bit: 3, shift: false },
   ArrowLeft: { row: 8, bit: 3, shift: true },
