@@ -147,13 +147,34 @@ GETL:
 getl_loop:
         call    BLINK_STEP              ; Blink cursor while waiting
         call    GETKY
+        ld      c, a
         ld      hl, LAST_KEY
         cp      (hl)
-        jr      z, getl_loop            ; Same key still held -> ignore
-        ld      (hl), a                 ; Save new key state
+        jr      nz, getl_new_key
+        or      a
+        jr      z, getl_loop            ; No key pressed -> continue
+        ld      a, (REPEAT_CNT)
+        or      a
+        jr      z, getl_repeat
+        dec     a
+        ld      (REPEAT_CNT), a
+        jr      getl_loop
+
+getl_repeat:
+        ld      a, REPEAT_DELAY_2
+        ld      (REPEAT_CNT), a
+        ld      a, c
+        jr      getl_process
+
+getl_new_key:
+        ld      a, REPEAT_DELAY_1
+        ld      (REPEAT_CNT), a
+        ld      (hl), c                 ; Save new key state
+        ld      a, c
         or      a
         jr      z, getl_loop            ; Key released (A = 0) -> continue
 
+getl_process:
         ; Check special keys
         cp      $0D                     ; CR (Enter)
         jr      z, getl_cr

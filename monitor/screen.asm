@@ -272,17 +272,17 @@ CALC_CURSOR_ADDR:
 CURSOR_ON:
         push    af
         push    hl
-        ld      a, (CURSOR_STAT)
+        ld      a, (FLSST)
         or      a
         jr      nz, cur_on_done         ; Already visible
         call    CALC_CURSOR_ADDR
         ld      a, (hl)
-        ld      (CURSOR_CHAR), a        ; Save original char
+        ld      (FLSDT), a              ; Save original char
         ld      (hl), CURSOR_GLYPH      ; Draw cursor
         xor     a
         ld      (BLINK_CNT), a
         inc     a
-        ld      (CURSOR_STAT), a
+        ld      (FLSST), a
 cur_on_done:
         pop     hl
         pop     af
@@ -294,15 +294,15 @@ cur_on_done:
 CURSOR_OFF:
         push    af
         push    hl
-        ld      a, (CURSOR_STAT)
+        ld      a, (FLSST)
         or      a
         jr      z, cur_off_done         ; Already hidden
         call    CALC_CURSOR_ADDR
-        ld      a, (CURSOR_CHAR)
+        ld      a, (FLSDT)
         ld      (hl), a                 ; Restore original char
         xor     a
         ld      (BLINK_CNT), a
-        ld      (CURSOR_STAT), a
+        ld      (FLSST), a
 cur_off_done:
         pop     hl
         pop     af
@@ -333,7 +333,7 @@ wait_vblk_low:
         ld      (BLINK_CNT), a
 
         ; Toggle cursor state
-        ld      a, (CURSOR_STAT)
+        ld      a, (FLSST)
         or      a
         jr      nz, blink_turn_off
         call    CURSOR_ON
