@@ -140,10 +140,7 @@ KEY_TABLE:
 ; ------------------------------------------------------------------------------
 GETL:
         push    bc
-        push    de
         push    hl
-        ld      b, 0                    ; B = Current character count
-
 getl_loop:
         call    BLINK_STEP              ; Blink cursor while waiting
         call    GETKY
@@ -169,11 +166,10 @@ getl_repeat:
 getl_new_key:
         ld      a, REPEAT_DELAY_1
         ld      (REPEAT_CNT), a
-        ld      (hl), c                 ; Save new key state
         ld      a, c
+        ld      (hl), a                 ; Save new key state
         or      a
         jr      z, getl_loop            ; Key released (A = 0) -> continue
-
 getl_process:
         ; Check special keys
         cp      $0D                     ; CR (Enter)
@@ -184,50 +180,88 @@ getl_process:
         jr      z, getl_break
 
         ; Normal printable character ($20..$7F)
-        cp      $20
-        jr      c, getl_echo
-        ld      c, a                    ; Save char in C
-        ld      a, b
-        cp      BUFFER_SIZE - 1
-        jr      nc, getl_loop           ; Buffer full -> ignore
-
-        call    CURSOR_OFF
-        ld      a, c
-        ld      (de), a                 ; Store into buffer
-        inc     de
-        inc     b
-getl_echo:
         call    PRNT                    ; Echo character
         jr      getl_loop
 
 getl_del:
-        ld      a, b
-        or      a
-        jr      z, getl_loop            ; Nothing to delete
-        dec     de
-        dec     b
         call    BACKSPACE_CHAR          ; Move cursor back & erase
         jr      getl_loop
 
 getl_break:
-        call    CURSOR_OFF
-        pop     hl
-        pop     de                      ; Restore original buffer start
         ld      a, $1B
         ld      (de), a                 ; Store $1B at start of buffer
-        call    LETNL
-        pop     bc
-        ret
+        jr      getl_done_nl
 
 getl_cr:
         call    CURSOR_OFF
+        push    de
+        ld      a, (DSPY)
+        or      a
+        jr      z, getl_cr_not_2nd_row
+        dec     a
+        call    CALC_LINE_LINK
+        and     (hl)
+        jr      nz, getl_cr_linked_with_prev    ; Get previous row and current row
+getl_cr_not_2nd_row:
+        ld      a, (DSPY)
+        call    CALC_LINE_LINK
+        and     (hl)
+        jr      nz, getl_cr_linked_with_next
+        ; Get current row only
+        ld      a, (DSPY)
+        call    CALC_ROW_ADDR
+        ld      bc, 40
+        jr      getl_cr_capture
+
+getl_cr_linked_with_prev:
+        ld      a, (DSPY)
+        dec     a
+        call    CALC_ROW_ADDR
+        jr      getl_cr_capture_80
+
+getl_cr_linked_with_next:
+        ; Get current row and next row
+        ld      a, (DSPY)
+        call    CALC_ROW_ADDR
+getl_cr_capture_80:
+        ld      bc, 80
+getl_cr_capture:
+        pop     de
+        ; Search for the last non-space character in the row(s) to determine the effective length
+        push    hl
+        add     hl, bc
+getl_cr_find_loop:
+        ld      a, b
+        or      c
+        jr      z, getl_cr_find_done
+        dec     hl
+        ld      a, (hl)
+        or      a
+        jr      nz, getl_cr_find_done
+        dec     bc
+        jr      getl_cr_find_loop
+getl_cr_find_done:
+        pop     hl
+        push    de
+getl_cr_copy_loop:
+        ld      a, b
+        or      c
+        jr      z, getl_cr_copy_done
+        ld      a, (hl)
+        call    DISP_TO_ASCII_CONV
+        ld      (de), a                 ; Store converted ASCII character into buffer
+        inc     de
+        inc     hl
+        dec     bc
+        jr      getl_cr_copy_loop
+getl_cr_copy_done:
         ld      a, $0D
         ld      (de), a                 ; Terminate buffer with $0D
-        call    LETNL
-        pop     hl
         pop     de
+getl_done_nl:
+        pop     hl
         pop     bc
-        ret
+        jp      LETNL
 
 ; ------------------------------------------------------------------------------
 ; BACKSPACE_CHAR: Move cursor left by 1 (wrapping up if X=0) and clear cell

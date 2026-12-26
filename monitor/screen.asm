@@ -6,18 +6,28 @@
 ; HOME: Reset cursor to (0,0)
 ; ------------------------------------------------------------------------------
 CLS:
+        push    af
         push    hl
         push    de
         push    bc
         ld      hl, VRAM_BASE
         ld      de, VRAM_BASE + 1
         ld      bc, VRAM_SIZE - 1
-        ld      (hl), $00
+        xor     a
+        ld      (hl), a
         ldir
-        call    HOME
+        ld      hl, LINE_LINK
+        ld      (hl), a
+        inc     hl
+        ld      (hl), a
+        inc     hl
+        ld      (hl), a
+        inc     hl
+        ld      (hl), a
         pop     bc
         pop     de
         pop     hl
+        pop     af
 HOME:
         call    CURSOR_OFF
         push    af
@@ -62,6 +72,14 @@ SCROLL_UP:
         ld      bc, 39
         ld      (hl), $00
         ldir
+        ld      hl, LINE_LINK + 3
+        srl     (hl)
+        dec     hl
+        rr      (hl)
+        dec     hl
+        rr      (hl)
+        dec     hl
+        rr      (hl)
         pop     bc
         pop     de
         pop     hl
@@ -151,6 +169,11 @@ prnt_write_vram:
         inc     a
         cp      40
         jr      c, prnt_save_x
+        ; Set line link flag and Wrap to next line
+        ld      a, (DSPY)
+        call    CALC_LINE_LINK
+        or      (hl)
+        ld      (de), a
 prnt_cr:
         call    LETNL
         jr      prnt_exit
@@ -248,7 +271,7 @@ CALC_CURSOR_ADDR:
         push    de
         ld      a, (DSPY)
         ld      l, a
-        ld      h, 00h
+        ld      h, $00
         add     hl, hl                  ; * 2
         add     hl, hl                  ; * 4
         add     hl, hl                  ; * 8
@@ -259,7 +282,7 @@ CALC_CURSOR_ADDR:
         add     hl, de                  ; HL = Y * 40
         ld      a, (DSPX)
         ld      e, a
-        ld      d, 00h
+        ld      d, $00
         add     hl, de
         ld      de, VRAM_BASE
         add     hl, de
@@ -277,8 +300,9 @@ CURSOR_ON:
         jr      nz, cur_on_done         ; Already visible
         call    CALC_CURSOR_ADDR
         ld      a, (hl)
-        ld      (FLSDT), a              ; Save original char
-        ld      (hl), CURSOR_GLYPH      ; Draw cursor
+        ld      (FLASH), a              ; Save original char
+        ld      a, (FLSDT)
+        ld      (hl), a                 ; Draw cursor
         xor     a
         ld      (BLINK_CNT), a
         inc     a
@@ -298,7 +322,7 @@ CURSOR_OFF:
         or      a
         jr      z, cur_off_done         ; Already hidden
         call    CALC_CURSOR_ADDR
-        ld      a, (FLSDT)
+        ld      a, (FLASH)
         ld      (hl), a                 ; Restore original char
         xor     a
         ld      (BLINK_CNT), a
@@ -348,6 +372,70 @@ blink_done:
         ret
 
 ; ------------------------------------------------------------------------------
+; CALC_LINE_LINK: Calculate the line link table
+; Argument: A = row number
+; Returns: DE = address of the line link table entry for row A
+;          HL = bit mask data address for the corresponding bit in the entry
+;          A = (DE)
+; Destroys: BC
+; ------------------------------------------------------------------------------
+CALC_LINE_LINK:
+        push    bc
+        ld      hl, LINE_LINK
+        ld      c, a
+        srl     c
+        srl     c
+        srl     c
+        ld      b, $00
+        add     hl, bc
+        ex      de, hl
+        and     $07
+        ld      hl, BIT_TABLE
+        ld      c, a
+        add     hl, bc
+        ld      a, (de)
+        pop     bc
+        ret
+
+; ------------------------------------------------------------------------------
+; CALC_ROW_ADDR: Calculate VRAM address of the row A into HL
+; ------------------------------------------------------------------------------
+CALC_ROW_ADDR:
+        push    de
+        ld      l, a
+        ld      h, $00
+        add     hl, hl                  ; * 2
+        add     hl, hl                  ; * 4
+        add     hl, hl                  ; * 8
+        ld      d, h
+        ld      e, l                    ; DE = Y * 8
+        add     hl, hl                  ; * 16
+        add     hl, hl                  ; * 32
+        add     hl, de                  ; HL = Y * 40
+        ld      de, VRAM_BASE
+        add     hl, de
+        pop     de
+        ret
+
+; ------------------------------------------------------------------------------
+; DISP_TO_ASCII_CONV: Convert MZ-80K Display Code in A to ASCII in A
+; ------------------------------------------------------------------------------
+DISP_TO_ASCII_CONV:
+        bit     7, a
+        ret     nz                      ; $80..$FF -> return as-is
+
+        push    hl
+        push    de
+        ld      e, a
+        ld      d, 00h
+        ld      hl, DISP_TO_ASCII_TBL
+        add     hl, de
+        ld      a, (hl)
+        pop     de
+        pop     hl
+        ret
+
+; ------------------------------------------------------------------------------
 ; ASCII ($20..$5F) to MZ-80K Display Code Table (64 bytes)
 ; ------------------------------------------------------------------------------
 ASCII_TO_DISP:
@@ -363,3 +451,28 @@ ASCII_TO_DISP:
         ; $50..$5F: P Q R S T U V W X Y Z [ \ ] ^ _
         db      $10, $11, $12, $13, $14, $15, $16, $17
         db      $18, $19, $1A, $52, $59, $54, $50, $3C
+
+; ------------------------------------------------------------------------------
+; Display Code ($00..$7F) to ASCII Table (128 bytes)
+; Unmapped codes return $20 (Space)
+; ------------------------------------------------------------------------------
+DISP_TO_ASCII_TBL:
+        ; $00..$0F: SP, A..O
+        db      " ABCDEFGHIJKLMNO"
+        ; $10..$1F: P..Z, [, ...
+        db      "PQRSTUVWXYZ[", $20, $20, $20, $20
+        ; $20..$2F: 0..9, -, =, ;, /, ., ,
+        db      "0123456789-=;/.,"
+        ; $30..$3F: ..., _ ($3C)
+        db      $20, $20, $20, $20, $20, $20, $20, $20
+        db      $20, $20, $20, $20, "_", $20, $20, $20
+        ; $40..$4F: ..., ? ($49), : ($4F)
+        db      $20, $20, $20, $20, $20, $20, $20, $20
+        db      $20, "?", $20, $20, $20, $20, $20, ":"
+        ; $50..$5F: ^ ($50), < ($51), \ ($52), ], @ ($55), > ($57), \ ($59)
+        db      "^<", $5C, $20, "]", "@", $20, ">", $20, $5C, $20, $20, $20, $20, $20, $20
+        ; $60..$6F: SP, !, ", #, $, %, &, ', (, ), +, *
+        db      $20, "!", $22, "#$%&'()+*", $20, $20, $20, $20
+        ; $70..$7F: Graphic symbols -> map to space ($20)
+        db      $20, $20, $20, $20, $20, $20, $20, $20
+        db      $20, $20, $20, $20, $20, $20, $20, $20
