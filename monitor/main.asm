@@ -44,8 +44,21 @@ CMD_LOOP:
         call    PRNT
         ld      de, BUFFER
         call    GETL            ; Wait for user input + echo
-        ;call    MSG             ; Echo the input line back to the user
-        jr      CMD_LOOP        ; Next prompt (command parser comes next!)
+        call    SKIP_PROMPT
+        ld      a, (de)
+        cp      $0D
+        jr      z, CMD_LOOP
+        ld      hl, COMMAND_I_LOVE_ITAGAKI
+        call    STRCMP
+        jr      z, CMD_I_LOVE_ITAGAKI
+        ld      de, MSG_UNDER_CONSTRUCTION
+        call    MSG
+        jr      CMD_LOOP
+
+CMD_I_LOVE_ITAGAKI:
+        ld      de, MSG_THANK_YOU
+        call    MSG
+        jr      CMD_LOOP
 
 BANNER_MSG:
         .db     "**  MONITOR MZ80.NET-1002  **", $0D
@@ -53,10 +66,62 @@ BANNER_MSG:
 BIT_TABLE:
         .db     $01, $02, $04, $08, $10, $20, $40, $80
 
+COMMAND_I_LOVE_ITAGAKI:
+        .db     "I LOVE ITAGAKI", $0D
+
+MSG_UNDER_CONSTRUCTION:
+        .db     "SORRY, UNDER CONSTRUCTION", $0D
+
+MSG_THANK_YOU:
+        .db     "THANK YOU!", $0D
+
 TEST_MSG:
         .db     "CGROM TEST: ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,:;'", $22, "()[]<>@-+=*/\%&#$"
         .db     $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF
         .db     $0D
+
+SKIP_PROMPT:
+        ; Skip prompt and leading spaces from the string at DE
+        push    hl
+        ex      de, hl
+        ld      a, (hl)
+        cp      '*'
+        jr      nz, skip_leading
+        inc     hl
+skip_leading:
+        ld      a, (hl)
+        cp      ' '
+        jr      nz, skip_done
+        inc     hl
+        jr      skip_leading
+skip_done:
+        ex      de, hl
+        pop     hl
+        ret
+
+STRCMP:
+        ; Compare strings at HL and DE
+        ; Returns Z flag set if equal, NZ if not
+        push    hl
+        push    de
+STRCMP_LOOP:
+        ld      a, (hl)
+        ex      de, hl
+        ld      b, (hl)
+        ex      de, hl
+        cp      b
+        jr      nz, STRCMP_NOT_EQUAL
+        inc     hl
+        inc     de
+        cp      $0D
+        jr      nz, STRCMP_LOOP
+        pop     de
+        pop     hl
+        ret
+STRCMP_NOT_EQUAL:
+        pop     de
+        pop     hl
+        ret
 
         include "screen.asm"
         include "keyboard.asm"

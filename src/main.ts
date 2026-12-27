@@ -56,7 +56,7 @@ async function bootstrap(): Promise<void> {
   });
 
   if (statusEl) {
-    statusEl.textContent = 'MZ-80K Running (2.0 MHz) ** UNDER CONSTRUCTION **';
+    statusEl.textContent = 'MZ-80K Running (2.0 MHz)';
   }
 
   // 3. 60fps main loop
