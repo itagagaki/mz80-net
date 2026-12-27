@@ -48,16 +48,48 @@ CMD_LOOP:
         ld      a, (de)
         cp      $0D
         jr      z, CMD_LOOP
-        ld      hl, COMMAND_I_LOVE_ITAGAKI
+        ld      hl, CMD_I_LOVE_ITAGAKI
         call    STRCMP
-        jr      z, CMD_I_LOVE_ITAGAKI
+        jr      z, RUN_I_LOVE_ITAGAKI
+        ld      hl, CMD_CG
+        call    STRCMP
+        jr      z, RUN_CG
         ld      de, MSG_UNDER_CONSTRUCTION
         call    JP_MSG
         jr      CMD_LOOP
 
-CMD_I_LOVE_ITAGAKI:
+RUN_I_LOVE_ITAGAKI:
         ld      de, MSG_THANK_YOU
         call    JP_MSG
+        jr      CMD_LOOP
+
+RUN_CG:
+        push    de
+        ld      d, 0
+        ld      e, 24
+        ld      c, 16
+cg_dump_loop_row:
+        call    CALC_CURSOR_ADDR
+        call    CURSOR_OFF
+        ld      b, 16
+cg_dump_loop_col:
+        ld      a, d
+        ld      (hl), a
+        add     a, $10
+        ld      d, a
+        inc     hl
+        djnz    cg_dump_loop_col
+        call    JP_LETNL
+        inc     d
+        dec     c
+        jr      z, cg_dump_done
+        ld      a, d
+        ld      d, 0
+        add     hl, de
+        ld      d, a
+        jr      cg_dump_loop_row
+cg_dump_done:
+        pop     de
         jr      CMD_LOOP
 
 BANNER_MSG:
@@ -66,8 +98,11 @@ BANNER_MSG:
 BIT_TABLE:
         .db     $01, $02, $04, $08, $10, $20, $40, $80
 
-COMMAND_I_LOVE_ITAGAKI:
+CMD_I_LOVE_ITAGAKI:
         .db     "I LOVE ITAGAKI", $0D
+
+CMD_CG:
+        .db     "CG", $0D
 
 MSG_UNDER_CONSTRUCTION:
         .db     "SORRY, UNDER CONSTRUCTION", $0D
