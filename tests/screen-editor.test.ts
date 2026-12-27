@@ -28,6 +28,28 @@ for (let i = 0; i < 10; i++) {
   DISP_TO_ASCII[0x20 + i] = ch;
 }
 
+/**
+ * Helper that boots the CPU and runs until it completes the initial boot sequence
+ */
+function bootCpu(): { hal: TestHal; cpu: Z80 } {
+  const rom = buildMonitorRom();
+  const hal = new TestHal(rom);
+  const cpu = new Z80(hal);
+  for (let i = 0; i < 10000 && !cpu.regs.halted; i++) {
+    cpu.step();
+  }
+  return { hal, cpu };
+}
+
+/**
+ * Helper that advances the Z80 by 1 frame (33,333 T-states)
+ */function runFrames(hal: TestHal, cpu: Z80, frames = 1): void {
+  const target = hal.tStateCount + frames * 33333;
+  while (hal.tStateCount < target && !cpu.regs.halted) {
+    cpu.step();
+  }
+}
+
 function writeVramText(hal: TestHal, row: number, text: string): void {
   const base = 0xd000 + row * 40;
   for (let col = 0; col < 40; col++) {
@@ -62,28 +84,6 @@ function hideCursor(hal: TestHal, cpu: Z80): void {
   cpu.regs.halted = 0;
   cpu.regs.pc = 0x2200;
   for (let i = 0; i < 500 && !cpu.regs.halted; i++) {
-    cpu.step();
-  }
-}
-
-/**
- * Helper that boots the CPU and runs until it completes the initial boot sequence
- */
-function bootCpu(): { hal: TestHal; cpu: Z80 } {
-  const rom = buildMonitorRom();
-  const hal = new TestHal(rom);
-  const cpu = new Z80(hal);
-  for (let i = 0; i < 10000 && !cpu.regs.halted; i++) {
-    cpu.step();
-  }
-  return { hal, cpu };
-}
-
-/**
- * Helper that advances the Z80 by 1 frame (33,333 T-states)
- */function runFrames(hal: TestHal, cpu: Z80, frames = 1): void {
-  const target = hal.tStateCount + frames * 33333;
-  while (hal.tStateCount < target && !cpu.regs.halted) {
     cpu.step();
   }
 }
@@ -280,7 +280,6 @@ describe('GETL ($0003) line input & screen editing', () => {
     ]);
 
     expect(cpu.regs.halted).toBe(1);
-    //expect(readBufferUntilCr(hal, BUF_ADDR)).toBe('*ABC');
     expect(readBufferUntilCr(hal, BUF_ADDR)).toBe('*ABC');
   });
 

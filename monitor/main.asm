@@ -5,8 +5,8 @@
 ; ==========================================
 ; SP-1002 compatible monitor call jump table
 ; ==========================================
-MONITOR:
-        JP      COLD_START      ; $0000: Cold start
+JP_MSSTART:
+        JP      MSTART          ; $0000: Cold start
 JP_GETL:
         JP      GETL            ; $0003: Get line into buffer (DE=buffer start)
 JP_LETNL:
@@ -14,15 +14,15 @@ JP_LETNL:
 JP_NL:
         JP      NL              ; $0009: Conditional line feed
 JP_PRNTS:
-        JP      PRNTS           ; $000C: Output space
+        JP      PRNTS           ; $000C: Output a space
 JP_PRNTT:
         JP      PRNTT           ; $000F: Output tab
 JP_PRNT:
         JP      PRNT            ; $0012: Output 1 character (A=ASCII)
 JP_MSG:
-        JP      MSG             ; $0015: Output string (DE=first, $0D terminated)
+        JP      MSG             ; $0015: Output string; control codes are ignored (DE=first, $0D terminated)
 JP_MSGX:
-        JP      MSGX            ; $0018: Output string (ignore control codes)
+        JP      MSGX            ; $0018: Output string; control codes are processed (DE=first, $0D terminated)
 JP_GETKY:
         JP      GETKY           ; $001B: Get key from keyboard
 JP_BRKEY:
@@ -31,19 +31,19 @@ JP_BRKEY:
 ; ==========================================
 ; Cold start
 ; ==========================================
-COLD_START:
+MSTART:
         di
         ld      sp, $10F0
         ld      a, CURSOR_CODE
         ld      (FLSDT), a
         call    CLS             ; Clear screen & initialize cursor (0,0)
         ld      de, BANNER_MSG
-        call    MSG             ; Display banner
+        call    JP_MSG          ; Display banner
 CMD_LOOP:
         ld      a, '*'          ; Print prompt '*'
-        call    PRNT
+        call    JP_PRNT
         ld      de, BUFFER
-        call    GETL            ; Wait for user input + echo
+        call    JP_GETL         ; Wait for user input + echo
         call    SKIP_PROMPT
         ld      a, (de)
         cp      $0D
@@ -52,12 +52,12 @@ CMD_LOOP:
         call    STRCMP
         jr      z, CMD_I_LOVE_ITAGAKI
         ld      de, MSG_UNDER_CONSTRUCTION
-        call    MSG
+        call    JP_MSG
         jr      CMD_LOOP
 
 CMD_I_LOVE_ITAGAKI:
         ld      de, MSG_THANK_YOU
-        call    MSG
+        call    JP_MSG
         jr      CMD_LOOP
 
 BANNER_MSG:

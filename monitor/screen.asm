@@ -191,25 +191,6 @@ HOME:
         jp      CURSOR_ON
 
 ; ------------------------------------------------------------------------------
-; LETNL ($0006): Carriage Return + Line Feed
-; ------------------------------------------------------------------------------
-LETNL:
-        call    CURSOR_OFF
-        push    af
-        xor     a
-        ld      (DSPX), a
-        ld      a, (DSPY)
-        inc     a
-        cp      25
-        jr      c, letnl_save
-        call    SCROLL_UP
-        ld      a, 24
-letnl_save:
-        ld      (DSPY), a
-        pop     af
-        jp      CURSOR_ON
-
-; ------------------------------------------------------------------------------
 ; SCROLL_UP: Scroll screen up by 1 line (40 chars)
 ; ------------------------------------------------------------------------------
 SCROLL_UP:
@@ -239,39 +220,36 @@ SCROLL_UP:
         ret
 
 ; ------------------------------------------------------------------------------
-; PRNTS ($000C): Print one space
+; PRNTS ($000C): Output a space
+; Destroy: AF
 ; ------------------------------------------------------------------------------
 PRNTS:
-        push    af
         ld      a, $20
-        call    PRNT
-        pop     af
-        ret
+        jp      PRNT
 
 ; ------------------------------------------------------------------------------
-; MSG ($0015): Print string pointed by DE until $0D (CR)
+; PRNTT ($000F): Output tab
+; Destroy: AF
 ; ------------------------------------------------------------------------------
-MSG:
-        push    af
-        push    de
-msg_loop:
-        ld      a, (de)
-        cp      $0D
-        jr      z, msg_cr
-        call    PRNT
-        inc     de
-        jr      msg_loop
-msg_cr:
-        call    LETNL
-        pop     de
-        pop     af
+PRNTT:
+        ld      a, (DSPX)
+prntt_calc:
+        sub     10
+        jr      nc, prntt_calc
+        neg
+        push    bc
+        ld      b, a
+prntt_loop:
+        call    PRNTS
+        djnz    prntt_loop
+        pop     bc
         ret
 
 ; ------------------------------------------------------------------------------
 ; PRNT ($0012): Print character in A (ASCII) at cursor position
+; Destroy: AF
 ; ------------------------------------------------------------------------------
 PRNT:
-        push    af
         push    bc
         push    de
         push    hl
@@ -380,15 +358,6 @@ prnt_left_wrap:
         ld      a, 39
         jr      prnt_save_x
 
-prnt_up:
-        ld      a, (DSPY)
-        or      a
-        jr      z, prnt_exit
-        dec     a
-        call    CURSOR_OFF
-        ld      (DSPY), a
-        jr      prnt_done
-
 prnt_down:
         call    CURSOR_OFF
         ld      a, (DSPY)
@@ -397,6 +366,14 @@ prnt_down:
         jr      c, prnt_save_y
         call    SCROLL_UP
         ld      a, 24
+        jr      prnt_save_y
+
+prnt_up:
+        ld      a, (DSPY)
+        or      a
+        jr      z, prnt_exit
+        dec     a
+        call    CURSOR_OFF
 prnt_save_y:
         ld      (DSPY), a
 prnt_done:
@@ -405,15 +382,14 @@ prnt_exit:
         pop     hl
         pop     de
         pop     bc
-        pop     af
         ret
-
-prnt_del:
-        call    BACKSPACE_CHAR
-        jr      prnt_exit
 
 prnt_home:
         call    HOME
+        jr      prnt_exit
+
+prnt_del:
+        call    BACKSPACE_CHAR
         jr      prnt_exit
 
 prnt_ins:
@@ -424,46 +400,95 @@ prnt_cls:
         call    CLS
         jr      prnt_exit
 
-NL:
-PRNTT:
+; ------------------------------------------------------------------------------
+; MSG ($0015): Print string pointed by DE until $0D (CR), ignoring control codes
+; Returns: DE = address of the terminating $0D
+; Destroy: AF
+; ------------------------------------------------------------------------------
+MSG:
+msg_loop:
+        ld      a, (de)
+        cp      $0D
+        jr      z, LETNL
+        cp      $20
+        jr      c, msg_skip
+        call    PRNT
+msg_skip:
+        inc     de
+        jr      msg_loop
+
+; ------------------------------------------------------------------------------
+; MSGX ($0018): Print string pointed by DE until $0D (CR), processing control codes
+; Returns: DE = address of the terminating $0D
+; Destroy: AF
+; ------------------------------------------------------------------------------
 MSGX:
-        ret
+msgx_loop:
+        ld      a, (de)
+        cp      $0D
+        jr      z, LETNL
+        call    PRNT
+        inc     de
+        jr      msgx_loop
+
+; ------------------------------------------------------------------------------
+; LETNL ($0006): Carriage Return + Line Feed
+; NL ($0009): Conditional line feed
+; Destroy: AF
+; ------------------------------------------------------------------------------
+NL:
+        ld      a, (DSPX)
+        or      a
+        ret     z
+LETNL:
+        call    CURSOR_OFF
+        xor     a
+        ld      (DSPX), a
+        ld      a, (DSPY)
+        inc     a
+        cp      25
+        jr      c, letnl_save
+        call    SCROLL_UP
+        ld      a, 24
+letnl_save:
+        ld      (DSPY), a
+        jp      CURSOR_ON
 
 ; ------------------------------------------------------------------------------
 ; BACKSPACE_CHAR: Move cursor left by 1 (wrapping up if X=0) and clear cell
+; Destroy: AF
 ; ------------------------------------------------------------------------------
 BACKSPACE_CHAR:
         call    CURSOR_OFF
-        push    af
-        push    bc
         ld      a, (DSPX)
         or      a
         jr      nz, bs_dec_x
         ld      a, (DSPY)
         or      a
-        jr      z, bs_done              ; Already at (0, 0)
+        jr      z, bs_exit              ; Already at (0, 0)
         dec     a
         ld      (DSPY), a
         ld      a, 40
 bs_dec_x:
         dec     a
         ld      (DSPX), a
+        push    bc
         call    CALC_DRAG_COLS          ; BC = number of columns to drag
         jr      z, bs_done
-        push    de
         push    hl
         call    CALC_CURSOR_ADDR
+        push    de
         ld      e, l
         ld      d, h
         inc     hl
         ldir
         ex      de, hl
         ld      (hl), $00
-        pop     hl
         pop     de
+        pop     hl
 bs_done:
         pop     bc
-        pop     af
+bs_exit:
         jp      CURSOR_ON
 
 ; ------------------------------------------------------------------------------
@@ -471,27 +496,30 @@ bs_done:
 ; ------------------------------------------------------------------------------
 INSERT_BLANK:
         call    CURSOR_OFF
-        push    af
         push    bc
         call    CALC_DRAG_COLS          ; BC = number of columns to drag
         jr      z, insert_done
-        push    de
         push    hl
         call    CALC_CURSOR_ADDR        ; HL = address of current cursor position
         add     hl, bc
+        push    de
         ld      e, l
         ld      d, h
         dec     hl
         lddr
         ex      de, hl
         ld      (hl), $00
-        pop     hl
         pop     de
+        pop     hl
 insert_done:
         pop     bc
-        pop     af
         jp      CURSOR_ON
 
+; ------------------------------------------------------------------------------
+; CALC_DRAG_COLS: Calculate the number of columns to drag for insert/delete operations
+; Return: BC = number of columns to drag, Z flag set if zero
+; Destroy: AF
+; ------------------------------------------------------------------------------
 CALC_DRAG_COLS:
         ld      c, 39
         ld      a, (DSPY)

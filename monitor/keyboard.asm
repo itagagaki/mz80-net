@@ -5,12 +5,10 @@
 ; BRKEY ($001E): Check if BREAK (Row 8, Bit 7) is pressed -> Z=1 if pressed
 ; ------------------------------------------------------------------------------
 BRKEY:
-        push    af
         ld      a, $08
         ld      (KEY_PA), a
         ld      a, (KEY_PB)
         bit     7, a                    ; Bit 7 = 0 when pressed -> Z=1
-        pop     af
         ret
 
 ; ------------------------------------------------------------------------------
