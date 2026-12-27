@@ -174,17 +174,9 @@ getl_process:
         ; Check special keys
         cp      $0D                     ; CR (Enter)
         jr      z, getl_cr
-        cp      $08                     ; DEL (Backspace)
-        jr      z, getl_del
         cp      $1B                     ; BREAK (Shift+Escape)
         jr      z, getl_break
-
-        ; Normal printable character ($20..$7F)
         call    PRNT                    ; Echo character
-        jr      getl_loop
-
-getl_del:
-        call    BACKSPACE_CHAR          ; Move cursor back & erase
         jr      getl_loop
 
 getl_break:
@@ -199,13 +191,11 @@ getl_cr:
         or      a
         jr      z, getl_cr_not_2nd_row
         dec     a
-        call    CALC_LINE_LINK
-        and     (hl)
+        call    TEST_LINE_LINK
         jr      nz, getl_cr_linked_with_prev    ; Get previous row and current row
 getl_cr_not_2nd_row:
         ld      a, (DSPY)
-        call    CALC_LINE_LINK
-        and     (hl)
+        call    TEST_LINE_LINK
         jr      nz, getl_cr_linked_with_next
         ; Get current row only
         ld      a, (DSPY)
@@ -262,29 +252,3 @@ getl_done_nl:
         pop     hl
         pop     bc
         jp      LETNL
-
-; ------------------------------------------------------------------------------
-; BACKSPACE_CHAR: Move cursor left by 1 (wrapping up if X=0) and clear cell
-; ------------------------------------------------------------------------------
-BACKSPACE_CHAR:
-        call    CURSOR_OFF
-        push    af
-        push    hl
-        ld      a, (DSPX)
-        or      a
-        jr      nz, bs_dec_x
-        ld      a, (DSPY)
-        or      a
-        jr      z, bs_done              ; Already at (0, 0)
-        dec     a
-        ld      (DSPY), a
-        ld      a, 40
-bs_dec_x:
-        dec     a
-        ld      (DSPX), a
-        call    CALC_CURSOR_ADDR
-        ld      (hl), $00               ; Clear cell with space ($00)
-bs_done:
-        pop     hl
-        pop     af
-        jp      CURSOR_ON

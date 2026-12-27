@@ -65,10 +65,15 @@ export function buildMonitorRom(
     }
   }
 
-  // シンボルマップ（テストやデバッガからラベル名でアドレスを引く用）
+  // Collect all line/file (including included files) information for debugging purposes
   const symbols: Record<string, number> = {};
   for (const sym of asm.symbols) {
     symbols[sym.originalSpelling] = sym.value;
+  }
+  for (const line of asm.assembledLines) {
+    for (const def of line.symbolsDefined) {
+      symbols[def.symbol.originalSpelling] = def.symbol.value;
+    }
   }
 
   fs.mkdirSync(path.dirname(outRom), { recursive: true });

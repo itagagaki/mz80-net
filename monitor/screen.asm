@@ -2,6 +2,159 @@
 ; screen.asm - MZ-80K VRAM & Cursor Control
 ; ==============================================================================
 ; ------------------------------------------------------------------------------
+; BLINK_STEP: Wait 1 VSYNC edge and toggle cursor every 30 frames (~0.5s)
+; ------------------------------------------------------------------------------
+BLINK_STEP:
+        push    af
+        ; Wait until /VBLK becomes 1 (active display)
+wait_vblk_high:
+        ld      a, (PORT_C)
+        bit     7, a
+        jr      z, wait_vblk_high
+        ; Wait until /VBLK becomes 0 (vertical blanking start)
+wait_vblk_low:
+        ld      a, (PORT_C)
+        bit     7, a
+        jr      nz, wait_vblk_low
+
+        ; Increment frame counter
+        ld      a, (BLINK_CNT)
+        inc     a
+        cp      30                      ; Toggle every 30 frames (2Hz blink)
+        jr      c, blink_save_cnt
+        xor     a
+        ld      (BLINK_CNT), a
+
+        ; Toggle cursor state
+        ld      a, (FLSST)
+        or      a
+        jr      nz, blink_turn_off
+        call    CURSOR_ON
+        jr      blink_done
+blink_turn_off:
+        call    CURSOR_OFF
+        jr      blink_done
+blink_save_cnt:
+        ld      (BLINK_CNT), a
+blink_done:
+        pop     af
+        ret
+
+; ------------------------------------------------------------------------------
+; CALC_CURSOR_ADDR: Calculate current cursor VRAM address into HL
+; ------------------------------------------------------------------------------
+CALC_CURSOR_ADDR:
+        push    de
+        ld      a, (DSPY)
+        call    CALC_ROW_ADDR
+        ld      a, (DSPX)
+        ld      e, a
+        ld      d, $00
+        add     hl, de
+        pop     de
+        ret
+
+; ------------------------------------------------------------------------------
+; CALC_LINE_LINK: Calculate the line link table
+; Argument: A = row number
+; Returns: DE = address of the line link table entry for row A
+;          HL = bit mask data address for the corresponding bit in the entry
+;          A = (DE)
+; Destroys: BC
+; ------------------------------------------------------------------------------
+CALC_LINE_LINK:
+        push    bc
+        ld      hl, LINE_LINK
+        ld      c, a
+        srl     c
+        srl     c
+        srl     c
+        ld      b, $00
+        add     hl, bc
+        ex      de, hl
+        and     $07
+        ld      hl, BIT_TABLE
+        ld      c, a
+        add     hl, bc
+        ld      a, (de)
+        pop     bc
+        ret
+
+TEST_LINE_LINK:
+        push    bc
+        push    de
+        push    hl
+        call    CALC_LINE_LINK
+        and     (hl)
+        pop     hl
+        pop     de
+        pop     bc
+        ret
+
+; ------------------------------------------------------------------------------
+; CALC_ROW_ADDR: Calculate VRAM address of the row A into HL
+; ------------------------------------------------------------------------------
+CALC_ROW_ADDR:
+        push    de
+        ld      l, a
+        ld      h, $00
+        add     hl, hl                  ; * 2
+        add     hl, hl                  ; * 4
+        add     hl, hl                  ; * 8
+        ld      d, h
+        ld      e, l                    ; DE = Y * 8
+        add     hl, hl                  ; * 16
+        add     hl, hl                  ; * 32
+        add     hl, de                  ; HL = Y * 40
+        ld      de, VRAM_BASE
+        add     hl, de
+        pop     de
+        ret
+
+; ------------------------------------------------------------------------------
+; CURSOR_ON: Save underlying char and draw cursor block
+; ------------------------------------------------------------------------------
+CURSOR_ON:
+        push    af
+        push    hl
+        ld      a, (FLSST)
+        or      a
+        jr      nz, cur_on_done         ; Already visible
+        call    CALC_CURSOR_ADDR
+        ld      a, (hl)
+        ld      (FLASH), a              ; Save original char
+        ld      a, (FLSDT)
+        ld      (hl), a                 ; Draw cursor
+        xor     a
+        ld      (BLINK_CNT), a
+        inc     a
+        ld      (FLSST), a
+cur_on_done:
+        pop     hl
+        pop     af
+        ret
+
+; ------------------------------------------------------------------------------
+; CURSOR_OFF: Restore original char under cursor
+; ------------------------------------------------------------------------------
+CURSOR_OFF:
+        push    af
+        push    hl
+        ld      a, (FLSST)
+        or      a
+        jr      z, cur_off_done         ; Already hidden
+        call    CALC_CURSOR_ADDR
+        ld      a, (FLASH)
+        ld      (hl), a                 ; Restore original char
+        xor     a
+        ld      (BLINK_CNT), a
+        ld      (FLSST), a
+cur_off_done:
+        pop     hl
+        pop     af
+        ret
+
+; ------------------------------------------------------------------------------
 ; CLS: Clear VRAM ($00 = Space) and reset cursor to (0,0)
 ; HOME: Reset cursor to (0,0)
 ; ------------------------------------------------------------------------------
@@ -179,6 +332,8 @@ prnt_cr:
         jr      prnt_exit
 
 prnt_control:
+        cp      $08                     ; DEL
+        jr      z, prnt_del
         cp      $0D                     ; CR -> newline
         jr      z, prnt_cr
         cp      $0C                     ; CLS -> clear screen
@@ -193,6 +348,8 @@ prnt_control:
         jr      z, prnt_up
         cp      $15                     ; HOME
         jr      z, prnt_home
+        cp      $16                     ; INS
+        jr      z, prnt_ins
         jr      prnt_exit               ; Ignore other control codes
 
 prnt_right:
@@ -251,8 +408,16 @@ prnt_exit:
         pop     af
         ret
 
+prnt_del:
+        call    BACKSPACE_CHAR
+        jr      prnt_exit
+
 prnt_home:
         call    HOME
+        jr      prnt_exit
+
+prnt_ins:
+        call    INSERT_BLANK
         jr      prnt_exit
 
 prnt_cls:
@@ -265,156 +430,83 @@ MSGX:
         ret
 
 ; ------------------------------------------------------------------------------
-; CALC_CURSOR_ADDR: Calculate current cursor VRAM address into HL
+; BACKSPACE_CHAR: Move cursor left by 1 (wrapping up if X=0) and clear cell
 ; ------------------------------------------------------------------------------
-CALC_CURSOR_ADDR:
-        push    de
-        ld      a, (DSPY)
-        ld      l, a
-        ld      h, $00
-        add     hl, hl                  ; * 2
-        add     hl, hl                  ; * 4
-        add     hl, hl                  ; * 8
-        ld      d, h
-        ld      e, l                    ; DE = Y * 8
-        add     hl, hl                  ; * 16
-        add     hl, hl                  ; * 32
-        add     hl, de                  ; HL = Y * 40
-        ld      a, (DSPX)
-        ld      e, a
-        ld      d, $00
-        add     hl, de
-        ld      de, VRAM_BASE
-        add     hl, de
-        pop     de
-        ret
-
-; ------------------------------------------------------------------------------
-; CURSOR_ON: Save underlying char and draw cursor block
-; ------------------------------------------------------------------------------
-CURSOR_ON:
-        push    af
-        push    hl
-        ld      a, (FLSST)
-        or      a
-        jr      nz, cur_on_done         ; Already visible
-        call    CALC_CURSOR_ADDR
-        ld      a, (hl)
-        ld      (FLASH), a              ; Save original char
-        ld      a, (FLSDT)
-        ld      (hl), a                 ; Draw cursor
-        xor     a
-        ld      (BLINK_CNT), a
-        inc     a
-        ld      (FLSST), a
-cur_on_done:
-        pop     hl
-        pop     af
-        ret
-
-; ------------------------------------------------------------------------------
-; CURSOR_OFF: Restore original char under cursor
-; ------------------------------------------------------------------------------
-CURSOR_OFF:
-        push    af
-        push    hl
-        ld      a, (FLSST)
-        or      a
-        jr      z, cur_off_done         ; Already hidden
-        call    CALC_CURSOR_ADDR
-        ld      a, (FLASH)
-        ld      (hl), a                 ; Restore original char
-        xor     a
-        ld      (BLINK_CNT), a
-        ld      (FLSST), a
-cur_off_done:
-        pop     hl
-        pop     af
-        ret
-
-; ------------------------------------------------------------------------------
-; BLINK_STEP: Wait 1 VSYNC edge and toggle cursor every 30 frames (~0.5s)
-; ------------------------------------------------------------------------------
-BLINK_STEP:
-        push    af
-        ; Wait until /VBLK becomes 1 (active display)
-wait_vblk_high:
-        ld      a, (PORT_C)
-        bit     7, a
-        jr      z, wait_vblk_high
-        ; Wait until /VBLK becomes 0 (vertical blanking start)
-wait_vblk_low:
-        ld      a, (PORT_C)
-        bit     7, a
-        jr      nz, wait_vblk_low
-
-        ; Increment frame counter
-        ld      a, (BLINK_CNT)
-        inc     a
-        cp      30                      ; Toggle every 30 frames (2Hz blink)
-        jr      c, blink_save_cnt
-        xor     a
-        ld      (BLINK_CNT), a
-
-        ; Toggle cursor state
-        ld      a, (FLSST)
-        or      a
-        jr      nz, blink_turn_off
-        call    CURSOR_ON
-        jr      blink_done
-blink_turn_off:
+BACKSPACE_CHAR:
         call    CURSOR_OFF
-        jr      blink_done
-blink_save_cnt:
-        ld      (BLINK_CNT), a
-blink_done:
-        pop     af
-        ret
-
-; ------------------------------------------------------------------------------
-; CALC_LINE_LINK: Calculate the line link table
-; Argument: A = row number
-; Returns: DE = address of the line link table entry for row A
-;          HL = bit mask data address for the corresponding bit in the entry
-;          A = (DE)
-; Destroys: BC
-; ------------------------------------------------------------------------------
-CALC_LINE_LINK:
+        push    af
         push    bc
-        ld      hl, LINE_LINK
-        ld      c, a
-        srl     c
-        srl     c
-        srl     c
-        ld      b, $00
-        add     hl, bc
+        ld      a, (DSPX)
+        or      a
+        jr      nz, bs_dec_x
+        ld      a, (DSPY)
+        or      a
+        jr      z, bs_done              ; Already at (0, 0)
+        dec     a
+        ld      (DSPY), a
+        ld      a, 40
+bs_dec_x:
+        dec     a
+        ld      (DSPX), a
+        call    CALC_DRAG_COLS          ; BC = number of columns to drag
+        jr      z, bs_done
+        push    de
+        push    hl
+        call    CALC_CURSOR_ADDR
+        ld      e, l
+        ld      d, h
+        inc     hl
+        ldir
         ex      de, hl
-        and     $07
-        ld      hl, BIT_TABLE
-        ld      c, a
-        add     hl, bc
-        ld      a, (de)
+        ld      (hl), $00
+        pop     hl
+        pop     de
+bs_done:
         pop     bc
-        ret
+        pop     af
+        jp      CURSOR_ON
 
 ; ------------------------------------------------------------------------------
-; CALC_ROW_ADDR: Calculate VRAM address of the row A into HL
+; INSERT_BLANK: Insert a blank character at the current cursor position
 ; ------------------------------------------------------------------------------
-CALC_ROW_ADDR:
+INSERT_BLANK:
+        call    CURSOR_OFF
+        push    af
+        push    bc
+        call    CALC_DRAG_COLS          ; BC = number of columns to drag
+        jr      z, insert_done
         push    de
-        ld      l, a
-        ld      h, $00
-        add     hl, hl                  ; * 2
-        add     hl, hl                  ; * 4
-        add     hl, hl                  ; * 8
+        push    hl
+        call    CALC_CURSOR_ADDR        ; HL = address of current cursor position
+        add     hl, bc
+        ld      e, l
         ld      d, h
-        ld      e, l                    ; DE = Y * 8
-        add     hl, hl                  ; * 16
-        add     hl, hl                  ; * 32
-        add     hl, de                  ; HL = Y * 40
-        ld      de, VRAM_BASE
-        add     hl, de
+        dec     hl
+        lddr
+        ex      de, hl
+        ld      (hl), $00
+        pop     hl
         pop     de
+insert_done:
+        pop     bc
+        pop     af
+        jp      CURSOR_ON
+
+CALC_DRAG_COLS:
+        ld      c, 39
+        ld      a, (DSPY)
+        cp      24
+        jr      nc, calc_remain
+        call    TEST_LINE_LINK
+        jr      z, calc_remain
+        ld      c, 79
+calc_remain:
+        ld      a, (DSPX)
+        sub     a, c
+        neg
+        ld      c, a
+        ld      b, $00
+        or      a
         ret
 
 ; ------------------------------------------------------------------------------
