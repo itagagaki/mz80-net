@@ -37,7 +37,7 @@ MSTART:
         ld      a, CURSOR_CODE
         ld      (FLSDT), a
         call    CLS             ; Clear screen & initialize cursor (0,0)
-        ld      de, BANNER_MSG
+        ld      de, MSG_BANNER
         call    JP_MSG          ; Display banner
 CMD_LOOP:
         ld      a, '*'          ; Print prompt '*'
@@ -92,29 +92,23 @@ cg_dump_done:
         pop     de
         jr      CMD_LOOP
 
-BANNER_MSG:
-        .db     "**  MONITOR MZ80.NET-1002  **", $0D
-
+; ------------------------------------------------------------------------------
 BIT_TABLE:
         .db     $01, $02, $04, $08, $10, $20, $40, $80
 
+; ------------------------------------------------------------------------------
+MSG_BANNER:
+        .db     "**  MONITOR MZ80.NET-1002  **", $0D
+MSG_UNDER_CONSTRUCTION:
+        .db     "SORRY, UNDER CONSTRUCTION", $0D
+MSG_THANK_YOU:
+        .db     "THANK YOU!", $0D
 CMD_I_LOVE_ITAGAKI:
         .db     "I LOVE ITAGAKI", $0D
-
 CMD_CG:
         .db     "CG", $0D
 
-MSG_UNDER_CONSTRUCTION:
-        .db     "SORRY, UNDER CONSTRUCTION", $0D
-
-MSG_THANK_YOU:
-        .db     "THANK YOU!", $0D
-
-TEST_MSG:
-        .db     "CGROM TEST: ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,:;'", $22, "()[]<>@-+=*/\%&#$"
-        .db     $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF
-        .db     $0D
-
+; ------------------------------------------------------------------------------
 SKIP_PROMPT:
         ; Skip prompt and leading spaces from the string at DE
         push    hl
@@ -134,6 +128,7 @@ skip_done:
         pop     hl
         ret
 
+; ------------------------------------------------------------------------------
 STRCMP:
         ; Compare strings at HL and DE
         ; Returns Z flag set if equal, NZ if not
@@ -158,5 +153,6 @@ STRCMP_NOT_EQUAL:
         pop     hl
         ret
 
+; ------------------------------------------------------------------------------
         include "screen.asm"
         include "keyboard.asm"
