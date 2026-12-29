@@ -102,4 +102,11 @@ export class TestHal implements Hal {
   readPort(_address: number): number { return 0xff; }
   writePort(_address: number, _value: number): void {}
   contendPort(_address: number): void {}
+
+  public loadRom(romData: Uint8Array): void {
+    const len = Math.min(romData.length, 0x1000);
+    for (let i = 0; i < len; i++) {
+      this.memory[i] = romData[i];
+    }
+  }
 }

@@ -27,13 +27,55 @@ JP_GETKY:
         JP      GETKY           ; $001B: Get key from keyboard
 JP_BRKEY:
         JP      BRKEY           ; $001E: Check if BREAK key is pressed
+JP_WRINF:
+        RET                     ; $0021: Write information block to CMT (stub)
+        NOP
+        NOP
+JP_WRDAT:
+        RET                     ; $0024: Write data block to CMT (stub)
+        NOP
+        NOP
+JP_RDINF:
+        RET                     ; $0027: Read information block from CMT (stub)
+        NOP
+        NOP
+JP_RDDAT:
+        RET                     ; $002A: Read data block from CMT (stub)
+        NOP
+        NOP
+JP_VERFY:
+        RET                     ; $002D: Verify data on CMT (stub)
+        NOP
+        NOP
+JP_RST30:
+        RET                     ; $0030: RST 30H vector (stub)
+        NOP
+        NOP
 
+; ==========================================
+; IM1 vectror
+; ==========================================
+        .org $0038
+        ei
+        reti
+
+        .org $0040
 ; ==========================================
 ; Cold start
 ; ==========================================
 MSTART:
         di
         ld      sp, $10F0
+        ld      hl, $1038
+        ld      a, $C3
+        ld      (hl), a
+        inc     hl
+        ld      a, $92
+        ld      (hl), a
+        inc     hl
+        ld      a, $03
+        ld      (hl), a
+
         ld      a, CURSOR_CODE
         ld      (FLSDT), a
         call    CLS             ; Clear screen & initialize cursor (0,0)

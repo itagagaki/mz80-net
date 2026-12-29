@@ -2,6 +2,7 @@ import { Z80 } from 'z80-emulator';
 import { buildCgrom } from './core/cgrom-data.js';
 import { TestHal } from './core/test-hal.js';
 import { CrtRenderer } from './ui/crt-renderer.js';
+import { loadMztBlock, MztBlock, parseMztBlocks } from './core/mzt-loader.js';
 
 const CPU_CLOCK_HZ = 2_000_000; // MZ-80K: 2.0 MHz
 const FPS = 60;
@@ -23,6 +24,8 @@ function fitCanvasToIntegerScale(canvas: HTMLCanvasElement, targetPhysicalWidth 
 }
 
 async function bootstrap(): Promise<void> {
+  let userProgramRunning = false;
+
   const statusEl = document.getElementById('status');
   const canvas = document.getElementById('crt') as HTMLCanvasElement | null;
   if (!canvas) {
@@ -59,14 +62,121 @@ async function bootstrap(): Promise<void> {
     statusEl.textContent = 'MZ-80K Running (2.0 MHz)';
   }
 
+  const romInput = document.getElementById('rom-input') as HTMLInputElement | null;
+
+  romInput?.addEventListener('change', async (e) => {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.blur();
+    if (!file) return;
+
+    const buffer = await file.arrayBuffer();
+    hal.loadRom(new Uint8Array(buffer));
+    cpu.regs.sp = 0x10f0;
+    cpu.regs.halted = 0;
+    cpu.regs.pc = 0x0000;
+    if (statusEl) {
+      statusEl.textContent = `ROM LOADED: ${file.name} (${buffer.byteLength}B) - Reset to $0000`;
+    }
+    input.value = '';
+  });
+
+  const mztInput = document.getElementById('mzt-input') as HTMLInputElement | null;
+  const resetBtn = document.getElementById('reset-btn') as HTMLButtonElement | null;
+  const mztStatusEl = document.getElementById('mzt-status');
+  const mztBlocksEl = document.getElementById('mzt-blocks');
+
+  const hex = (n: number) => '$' + n.toString(16).toUpperCase().padStart(4, '0');
+    
+  const launchBlock = (block: MztBlock, fallbackName: string) => {
+    const h = loadMztBlock(hal, block);
+    const isExecutable = h.attribute === 0x01 && h.execAddr !== 0x0000;
+
+    if (isExecutable) {
+      cpu.regs.sp = 0x10f0;
+      cpu.regs.halted = 0;
+      cpu.regs.pc = h.execAddr;
+      userProgramRunning = true;
+      if (mztStatusEl) {
+        mztStatusEl.textContent = `RUNNING [Block ${block.index + 1}]: ${h.filename || fallbackName} (LOAD:${hex(h.loadAddr)} EXEC:${hex(h.execAddr)})`;
+      }
+    } else {
+      if (mztStatusEl) {
+        mztStatusEl.textContent = `LOADED [Block ${block.index + 1}]: ${h.filename || fallbackName} (ATTR:0x${h.attribute.toString(16)} LOAD:${hex(h.loadAddr)})`;
+      }
+    }
+  };
+
+  mztInput?.addEventListener('change', async (e) => {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.blur();
+    if (!file) return;
+
+    try {
+      const buffer = await file.arrayBuffer();
+      const blocks = parseMztBlocks(buffer);
+
+      if (mztBlocksEl) mztBlocksEl.innerHTML = '';
+
+      if (blocks.length === 1) {
+        launchBlock(blocks[0], file.name);
+      } else {
+        if (mztStatusEl) {
+          mztStatusEl.textContent = `${file.name}: ${blocks.length} blocks found. Select a block to run:`;
+        }
+        blocks.forEach((block) => {
+          const btn = document.createElement('button');
+          const name = block.header.filename || `Block ${block.index + 1}`;
+          btn.textContent = `#${block.index + 1} ${name} (LOAD:${hex(block.header.loadAddr)} EXEC:${hex(block.header.execAddr)} / ${block.header.size}B)`;
+          btn.style.cssText =
+            'background: #102010; color: #33ff33; border: 1px solid #33ff33; padding: 5px 10px; cursor: pointer; font-family: monospace; font-size: 12px;';
+          btn.addEventListener('click', () => {
+            btn.blur();
+            launchBlock(block, file.name);
+          });
+          mztBlocksEl?.appendChild(btn);
+        });
+      }
+    } catch (err) {
+      if (mztStatusEl) {
+        mztStatusEl.textContent = err instanceof Error ? err.message : 'Failed to load MZT/MZF';
+      }
+    } finally {
+      input.value = '';
+    }
+  });
+
+  resetBtn?.addEventListener('click', () => {
+    resetBtn.blur();
+    cpu.regs.sp = 0x10f0;
+    cpu.regs.halted = 0;
+    cpu.regs.pc = 0x0000;
+    userProgramRunning = false;
+    if (mztStatusEl) mztStatusEl.textContent = 'Reset to $0000';
+  });
+
   // 3. 60fps main loop
   let targetTStates = 0;
 
   function frame(): void {
     targetTStates += TSTATES_PER_FRAME;
 
-    while (hal.tStateCount < targetTStates && !cpu.regs.halted) {
-      cpu.step();
+      if (true && userProgramRunning) {
+        // For investigation purposes, trace ROM calls after MZT start
+        const trace: string[] = [];
+        for (let i = 0; i < 2000 && !cpu.regs.halted; i++) {
+          const pc = cpu.regs.pc;
+          if (pc < 0x1000) {
+            trace.push('$' + pc.toString(16).toUpperCase().padStart(4, '0'));
+          }
+          cpu.step();
+        }
+        console.log('ROM calls after MZT start:', [...new Set(trace)]);
+      } else {
+        while (hal.tStateCount < targetTStates && !cpu.regs.halted) {
+        cpu.step();
+      }
     }
 
     // Extract and render the VRAM ($D000 - $D3E7)
