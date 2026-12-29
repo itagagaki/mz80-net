@@ -162,7 +162,7 @@ async function bootstrap(): Promise<void> {
   function frame(): void {
     targetTStates += TSTATES_PER_FRAME;
 
-      if (true && userProgramRunning) {
+      if (false && userProgramRunning) {
         // For investigation purposes, trace ROM calls after MZT start
         const trace: string[] = [];
         for (let i = 0; i < 2000 && !cpu.regs.halted; i++) {

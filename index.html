@@ -12,9 +12,14 @@
       color: #33ff33;
       font-family: monospace;
       display: flex;
-      flex-direction: column;
+      flex-direction: row;
       align-items: center;
       justify-content: center;
+    }
+    ul {
+      list-style-type: disc;
+      margin: 5px;
+      padding-left: 20px;
     }
     .crt-bezel {
       padding: 20px;
@@ -31,6 +36,14 @@
       image-rendering: pixelated;
       image-rendering: crisp-edges;
     }
+    .button {
+      background: #1a2e1a;
+      color: #33ff33;
+      border: 1px solid #33ff33;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-family: monospace;
+    }
     .status {
       margin-top: 12px;
       font-size: 14px;
@@ -38,32 +51,100 @@
     }
     #mzt-status {
       margin-top:20px;
+      font-family: monospace;
+      font-size: 13px;
+    }
+    #main-container {
+      display: flex;
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 20px;
+    }
+    #emulator-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    #info-container {
+      align-items: center;
+      margin-top: 20px;
+      font-family: monospace;
+      color: #88cc88;
+    }
+    .info-block {
+      margin-top: 12px;
+      margin-bottom: 12px;
+      padding: 10px;
+      border: 1px solid #33ff33;
+      border-radius: 8px;
     }
   </style>
 </head>
 <body>
-  <!-- CRT bezel and canvas for the emulator display -->
-  <div class="crt-bezel">
-    <canvas id="crt" width="320" height="200"></canvas>
-  </div>
-  <div class="status" id="status">Loading monitor.rom...</div>
 
-  <!-- Controls for loading MZT files and resetting the emulator -->
-  <div class="status" id="mzt-status" style="color: #88cc88; font-family: monospace; font-size: 13px;">Ready</div>
-  <div class="controls" style="margin-top: 12px; display: flex; gap: 12px; align-items: center;">
-    <label style="background: #1a2e1a; color: #33ff33; border: 1px solid #33ff33; padding: 6px 12px; cursor: pointer; font-family: monospace;">
-      LOAD ROM (4KB)
-      <input type="file" id="rom-input" accept=".rom,.bin,.ROM,.BIN" style="display: none;" />
-    </label>
-    <label style="background: #1a2e1a; color: #33ff33; border: 1px solid #33ff33; padding: 6px 12px; cursor: pointer; font-family: monospace;">
-      LOAD .MZT / .MZF
-      <input type="file" id="mzt-input" accept=".mzt,.MZT,.mzf,.MZF" style="display: none;" />
-    </label>
-    <button id="reset-btn" style="background: #1a2e1a; color: #33ff33; border: 1px solid #33ff33; padding: 6px 12px; cursor: pointer; font-family: monospace;">
-      RESET
-    </button>
+  <div id="main-container">
+
+    <div id="emulator-container">
+      <!-- CRT bezel and canvas for the emulator display -->
+      <div class="crt-bezel">
+        <canvas id="crt" width="320" height="200"></canvas>
+      </div>
+      <div class="status" id="status">Loading monitor.rom...</div>
+
+      <!-- Controls for loading MZT files and resetting the emulator -->
+      <div class="status" id="mzt-status">Ready</div>
+      <div class="controls" style="margin-top: 12px; display: flex; gap: 12px; align-items: center;">
+        <label class="button">
+          LOAD .MZT / .MZF
+          <input type="file" id="mzt-input" accept=".mzt,.MZT,.mzf,.MZF" style="display: none;" />
+        </label>
+        <button id="reset-btn" class="button">
+          RESET
+        </button>
+      </div>
+      <div id="mzt-blocks" style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px;"></div>
+    </div>
+
+    <div id="info-container">
+      MZ80.NET-1002 Monitor ROM:<br />
+      <div class="info-block">
+        Not implemented:
+        <ul>
+          <li>LOAD command</li>
+          <li>GOTO command</li>
+          <li>CMT-Related monitor calls</li>
+          <li>Most public subroutines</li>
+        </ul>
+      </div>
+      <div class="info-block">
+        Not compatible with SP-1002:
+        <ul>
+          <li>MANG workarea ($1173-$118D)</li>
+          <li>and some other work areas</li>
+        </ul>
+      </div>
+      <div class="info-block">
+        You can load SP-1002 or other ROM
+        <div style="margin: 20px 40px 12px 12px;">
+          <label class="button">
+            LOAD ROM (4KB)
+            <input type="file" id="rom-input" accept=".rom,.bin,.ROM,.BIN" style="display: none;" />
+          </label>
+        </div>
+      </div>
+      MZ-80K emulator:<br />
+      <div class="info-block">
+        Not implemented:
+        <ul>
+          <li>Sound emulation</li>
+          <li>Timer emulation</li>
+          <li>Replacement of the CGROM</li>
+          <li>Virtual keyboard support</li>
+        </ul>
+      </div>
+    </div>
+
   </div>
-  <div id="mzt-blocks" style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px;"></div>
 
   <script type="module" src="/src/main.ts"></script>
 
