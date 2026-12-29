@@ -54,14 +54,37 @@ export function buildMonitorRom(
 
   // 4KiB (4096 bytes) ROMイメージ生成（未使用領域は $FF で埋める）
   const rom = new Uint8Array(4096).fill(0xff);
+  const written = new Uint8Array(4096);
+  let maxAddrWritten = -1;
   for (const line of asm.assembledLines) {
     if (line.binary.length > 0) {
-      if (line.address + line.binary.length > rom.length) {
+      if (line.address <= maxAddrWritten) {
+        const targetHex = '$' + line.address.toString(16).toUpperCase().padStart(4, '0');
+        const maxHex = '$' + maxAddrWritten.toString(16).toUpperCase().padStart(4, '0');
         throw new Error(
-          `ROM overflow at $${line.address.toString(16)}: exceeds 4096 bytes`
+          `ROM overflow / address backward at ${line.fileInfo.pathname}:${line.lineNumber + 1}: ` +
+            `tries to write at ${targetHex}, but previous block reached ${maxHex}`
         );
       }
+
+      if (line.address + line.binary.length > rom.length) {
+        throw new Error(
+          `ROM overflow at $${line.address.toString(16)}: exceeds 4096 bytes (address: $${(line.address).toString(16)} length: ${line.binary.length} end: $${(line.address + line.binary.length - 1).toString(16)})`
+        );
+      }
+
+      for (let i = 0; i < line.binary.length; i++) {
+        if (written[line.address + i] !== 0) {
+          const addrHex = '$' + (line.address + i).toString(16).toUpperCase().padStart(4, '0');
+          throw new Error(
+            `ROM overlap at ${addrHex} (${line.fileInfo.pathname}:${line.lineNumber + 1})`
+          );
+        }
+        written[line.address + i] = 1;
+      }
+
       rom.set(line.binary, line.address);
+      maxAddrWritten = line.address + line.binary.length - 1;
     }
   }
 

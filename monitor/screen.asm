@@ -41,9 +41,9 @@ blink_done:
         ret
 
 ; ------------------------------------------------------------------------------
-; CALC_CURSOR_ADDR: Calculate current cursor VRAM address into HL
+; UPDATE_CURSOR_ADDR: Calculate current cursor VRAM address
 ; ------------------------------------------------------------------------------
-CALC_CURSOR_ADDR:
+UPDATE_CURSOR_ADDR:
         push    de
         ld      a, (DSPY)
         call    CALC_ROW_ADDR
@@ -51,6 +51,7 @@ CALC_CURSOR_ADDR:
         ld      e, a
         ld      d, $00
         add     hl, de
+        ld      (FLPST), hl
         pop     de
         ret
 
@@ -120,7 +121,7 @@ CURSOR_ON:
         ld      a, (FLSST)
         or      a
         jr      nz, cur_on_done         ; Already visible
-        call    CALC_CURSOR_ADDR
+        ld      hl, (FLPST)
         ld      a, (hl)
         ld      (FLASH), a              ; Save original char
         ld      a, (FLSDT)
@@ -128,7 +129,7 @@ CURSOR_ON:
         xor     a
         ld      (BLINK_CNT), a
         inc     a
-        ld      (FLSST), a
+        ld      (FLSST), a              ; Mark cursor as visible
 cur_on_done:
         pop     hl
         pop     af
@@ -143,12 +144,12 @@ CURSOR_OFF:
         ld      a, (FLSST)
         or      a
         jr      z, cur_off_done         ; Already hidden
-        call    CALC_CURSOR_ADDR
+        ld      hl, (FLPST)
         ld      a, (FLASH)
         ld      (hl), a                 ; Restore original char
         xor     a
         ld      (BLINK_CNT), a
-        ld      (FLSST), a
+        ld      (FLSST), a              ; Mark cursor as hidden
 cur_off_done:
         pop     hl
         pop     af
@@ -160,9 +161,9 @@ cur_off_done:
 ; ------------------------------------------------------------------------------
 CLS:
         push    af
-        push    hl
-        push    de
         push    bc
+        push    de
+        push    hl
         ld      hl, VRAM_BASE
         ld      de, VRAM_BASE + 1
         ld      bc, VRAM_SIZE - 1
@@ -177,9 +178,9 @@ CLS:
         ld      (hl), a
         inc     hl
         ld      (hl), a
-        pop     bc
-        pop     de
         pop     hl
+        pop     de
+        pop     bc
         pop     af
 HOME:
         call    CURSOR_OFF
@@ -187,6 +188,7 @@ HOME:
         xor     a
         ld      (DSPX), a
         ld      (DSPY), a
+        call    UPDATE_CURSOR_ADDR
         pop     af
         jp      CURSOR_ON
 
@@ -194,9 +196,9 @@ HOME:
 ; SCROLL_UP: Scroll screen up by 1 line (40 chars)
 ; ------------------------------------------------------------------------------
 SCROLL_UP:
-        push    hl
-        push    de
         push    bc
+        push    de
+        push    hl
         ld      hl, VRAM_BASE + 40
         ld      de, VRAM_BASE
         ld      bc, 960                 ; 40 * 24
@@ -214,9 +216,9 @@ SCROLL_UP:
         rr      (hl)
         dec     hl
         rr      (hl)
-        pop     bc
-        pop     de
         pop     hl
+        pop     de
+        pop     bc
         ret
 
 ; ------------------------------------------------------------------------------
@@ -254,46 +256,15 @@ PRNT:
         push    de
         push    hl
 
+        bit     7, a                    ; Check if character is a display code
+        jr      nz, prnt_write_vram     ; Write to VRAM as is
         cp      $20
         jr      c, prnt_control
-        bit     7, a                    ; Check if character is a display code
-        jr      z, prnt_ascii
-        ld      c, a                    ; Assume character is a display code
-        jr      prnt_write_vram         ; Write to VRAM as is
-
-prnt_ascii:
-        ; Convert ASCII ($20..$5F) to MZ-80K Display Code
-        cp      $60
-        jr      c, prnt_lookup
-        sub     $20                     ; Convert lowercase 'a'-'z' to uppercase
-prnt_lookup:
-        sub     $20
-        ld      e, a
-        ld      d, $00
-        ld      hl, ASCII_TO_DISP
-        add     hl, de
-        ld      c, (hl)                 ; C = Display code
+        call    ADCN_ASCII              ; Convert ASCII ($20..$5F) to MZ-80K Display Code
 prnt_write_vram:
         call    CURSOR_OFF
-        ; Calculate VRAM address: VRAM_BASE + (DSP_Y * 40) + DSP_X
-        ld      a, (DSPY)
-        ld      l, a
-        ld      h, $00
-        add     hl, hl                  ; * 2
-        add     hl, hl                  ; * 4
-        add     hl, hl                  ; * 8
-        ld      d, h
-        ld      e, l                    ; DE = Y * 8
-        add     hl, hl                  ; * 16
-        add     hl, hl                  ; * 32
-        add     hl, de                  ; HL = Y * 40
-        ld      a, (DSPX)
-        ld      e, a
-        ld      d, $00
-        add     hl, de
-        ld      de, VRAM_BASE
-        add     hl, de
-        ld      (hl), c                 ; Write display code to VRAM
+        ld      hl, (FLPST)
+        ld      (hl), a                 ; Write display code to VRAM
 
         ; Advance cursor X
         ld      a, (DSPX)
@@ -377,6 +348,7 @@ prnt_up:
 prnt_save_y:
         ld      (DSPY), a
 prnt_done:
+        call    UPDATE_CURSOR_ADDR
         call    CURSOR_ON
 prnt_exit:
         pop     hl
@@ -409,13 +381,15 @@ MSG:
 msg_loop:
         ld      a, (de)
         cp      $0D
-        jr      z, LETNL
+        jr      z, msg_done
         cp      $20
         jr      c, msg_skip
         call    PRNT
 msg_skip:
         inc     de
         jr      msg_loop
+msg_done:
+        ret
 
 ; ------------------------------------------------------------------------------
 ; MSGX ($0018): Print string pointed by DE until $0D (CR), processing control codes
@@ -426,7 +400,7 @@ MSGX:
 msgx_loop:
         ld      a, (de)
         cp      $0D
-        jr      z, LETNL
+        jr      z, msg_done
         call    PRNT
         inc     de
         jr      msgx_loop
@@ -452,6 +426,7 @@ LETNL:
         ld      a, 24
 letnl_save:
         ld      (DSPY), a
+        call    UPDATE_CURSOR_ADDR
         jp      CURSOR_ON
 
 ; ------------------------------------------------------------------------------
@@ -472,20 +447,21 @@ BACKSPACE_CHAR:
 bs_dec_x:
         dec     a
         ld      (DSPX), a
+        call    UPDATE_CURSOR_ADDR
         push    bc
         call    CALC_DRAG_COLS          ; BC = number of columns to drag
         jr      z, bs_done
-        push    hl
-        call    CALC_CURSOR_ADDR
         push    de
+        push    hl
+        ld      hl, (FLPST)
         ld      e, l
         ld      d, h
         inc     hl
         ldir
         ex      de, hl
         ld      (hl), $00
-        pop     de
         pop     hl
+        pop     de
 bs_done:
         pop     bc
 bs_exit:
@@ -498,22 +474,20 @@ INSERT_BLANK:
         call    CURSOR_OFF
         push    bc
         call    CALC_DRAG_COLS          ; BC = number of columns to drag
-        jr      z, insert_done
-        push    hl
-        call    CALC_CURSOR_ADDR        ; HL = address of current cursor position
-        add     hl, bc
+        jr      z, bs_done
         push    de
+        push    hl
+        ld      hl, (FLPST)
+        add     hl, bc
         ld      e, l
         ld      d, h
         dec     hl
         lddr
         ex      de, hl
         ld      (hl), $00
-        pop     de
         pop     hl
-insert_done:
-        pop     bc
-        jp      CURSOR_ON
+        pop     de
+        jr      bs_done
 
 ; ------------------------------------------------------------------------------
 ; CALC_DRAG_COLS: Calculate the number of columns to drag for insert/delete operations
@@ -538,27 +512,58 @@ calc_remain:
         ret
 
 ; ------------------------------------------------------------------------------
+; ADCN: Convert ASCII in A to MZ-80K Display Code in A
+; ------------------------------------------------------------------------------
+ADCN:
+        ; Convert ASCII in A to Display Code in A (preserve BC, DE, HL)
+        bit     7, a
+        ret     nz                      ; $80..$FF -> return as-is
+
+        cp      $20
+        jr      c, adcn_ctrl            ; Control code (< $20) -> return $00
+ADCN_ASCII:
+        cp      $60
+        jr      c, adcn_lookup
+        sub     $20                     ; 'a'..'z' -> 'A'..'Z'
+adcn_lookup:
+        push    de
+        push    hl
+        sub     $20
+        ld      e, a
+        ld      d, $00
+        ld      hl, ASCII_TO_DISP_TBL
+        add     hl, de
+        ld      a, (hl)
+        pop     hl
+        pop     de
+        ret
+
+adcn_ctrl:
+        xor     a
+        ret
+
+; ------------------------------------------------------------------------------
 ; DISP_TO_ASCII_CONV: Convert MZ-80K Display Code in A to ASCII in A
 ; ------------------------------------------------------------------------------
 DISP_TO_ASCII_CONV:
         bit     7, a
         ret     nz                      ; $80..$FF -> return as-is
 
-        push    hl
         push    de
+        push    hl
         ld      e, a
-        ld      d, 00h
+        ld      d, $00
         ld      hl, DISP_TO_ASCII_TBL
         add     hl, de
         ld      a, (hl)
-        pop     de
         pop     hl
+        pop     de
         ret
 
 ; ------------------------------------------------------------------------------
 ; ASCII ($20..$5F) to MZ-80K Display Code Table (64 bytes)
 ; ------------------------------------------------------------------------------
-ASCII_TO_DISP:
+ASCII_TO_DISP_TBL:
         ; $20..$2F: SP ! " # $ % & ' ( ) * + , - . /
         db      $00, $61, $62, $63, $64, $65, $66, $67
         db      $68, $69, $6B, $6A, $2F, $2A, $2E, $2D

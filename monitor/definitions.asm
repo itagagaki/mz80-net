@@ -13,6 +13,7 @@ DSPY            equ     $1172           ; Cursor Y position (0..24) (SP-1002 com
 LINE_LINK       equ     $1173           ; MANG: Line link table (25 bits)
 MANG_SIZE       equ     27              ; Size of the MANG
 FLASH           equ     $118E           ; Saved char at the cursor-position to restore the display character when the cursor changes from on to off (SP-1002 compatible)
+FLPST           equ     $118F           ; Absolute cursor address
 FLSST           equ     $1191           ; Cursor flash status: 0 = cursor off, 1 = cursor on (SP-1002 compatible)
 FLSDT           equ     $1192           ; Character code of the cursor (SP-1002 compatible)
 AMPM            equ     $119B           ; AM/PM flag of the internal clock
@@ -20,9 +21,9 @@ TIMFG           equ     $119C           ; Clock working flag ($F0: working)
 BUFFER          equ     $11A3           ; Line input buffer (SP-1002 compatible)
 BUFFER_SIZE     equ     81              ; Size of the line input buffer
 
-BLINK_CNT       equ     $11F4           ; Frame counter for blink
-LAST_KEY        equ     $11F5           ; Previous key code for edge detection
-REPEAT_CNT      equ     $11F6           ; Repeat counter for key repeat handling
+BLINK_CNT       equ     $118B           ; Frame counter for blink
+LAST_KEY        equ     $118C           ; Previous key code for edge detection
+REPEAT_CNT      equ     $118D           ; Repeat counter for key repeat handling
 
 ; Definitions
 CURSOR_CODE     equ     $EF             ; $EF: Negative checkered pattern block cursor display code

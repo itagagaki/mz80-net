@@ -77,10 +77,14 @@ MSTART:
         ld      (hl), a
 
         ld      a, CURSOR_CODE
-        ld      (FLSDT), a
+        ld      (FLSDT), a      ; Initialize cursor display character
+        xor     a
+        ld      (FLSST), a      ; Initialize cursor flash status
+        ld      (LAST_KEY), a   ; Initialize previous key code for edge detection
         call    CLS             ; Clear screen & initialize cursor (0,0)
         ld      de, MSG_BANNER
         call    JP_MSG          ; Display banner
+        call    JP_LETNL
 CMD_LOOP:
         ld      a, '*'          ; Print prompt '*'
         call    JP_PRNT
@@ -98,11 +102,13 @@ CMD_LOOP:
         jr      z, RUN_CG
         ld      de, MSG_UNDER_CONSTRUCTION
         call    JP_MSG
+        call    JP_LETNL
         jr      CMD_LOOP
 
 RUN_I_LOVE_ITAGAKI:
         ld      de, MSG_THANK_YOU
         call    JP_MSG
+        call    JP_LETNL
         jr      CMD_LOOP
 
 RUN_CG:
@@ -111,8 +117,8 @@ RUN_CG:
         ld      e, 24
         ld      c, 16
 cg_dump_loop_row:
-        call    CALC_CURSOR_ADDR
         call    CURSOR_OFF
+        ld      hl, (FLPST)
         ld      b, 16
 cg_dump_loop_col:
         ld      a, d
@@ -196,5 +202,79 @@ STRCMP_NOT_EQUAL:
         ret
 
 ; ------------------------------------------------------------------------------
-        include "screen.asm"
+
         include "keyboard.asm"
+
+        .org    $03BA
+; ==============================================================================
+; SP-1002 Public Hex Print Routines ($038A / $03C3 / $0410 / $041F)
+; ==============================================================================
+;         .org    $03BA
+; PRTHL:
+;         ld      a, h
+;         call    PRTHX
+;         ld      a, l
+;         call    PRTHX
+;         ret
+
+;         .org    $03C3
+; PRTHX:
+;         push    af
+;         rrca
+;         rrca
+;         rrca
+;         rrca
+;         call    prthx_nibble
+;         pop     af
+; prthx_nibble:
+;         and     $0F
+;         add     a, $30
+;         cp      $3A
+;         jr      c, prthx_out
+;         add     a, $07                  ; 'A'..'F' ($41..$46)
+; prthx_out:
+;         jp      PRNT                    ; Output via PRNT)
+
+;         .org    $0410
+; HLHEX:
+;         ret
+
+;         .org    $041F
+; _2HEX:
+;         ret
+
+
+        .org    $0430
+        ; free
+
+        .org    $05A0
+        ; public routines
+
+        .org    $05B0
+        ; free
+        include "screen.asm"
+
+; ==============================================================================
+; SP-1002 Public Code Conversion Routines ($0BB9 ADCN / $0BCE DACN)
+; ==============================================================================
+        .org    $0BB9
+JP_ADCN:
+        jp      ADCN
+
+        .org    $0BCE
+JP_DACN:
+        ; Convert Display Code in A to ASCII in A (preserve BC, DE, HL)
+        jp      DISP_TO_ASCII_CONV
+
+; ==============================================================================
+; SP-1002 Public Routine
+; Returns: HL = address of the current cursor position
+; ==============================================================================
+        .org    $0DDC
+        ld      hl, (FLPST)
+        ret
+
+        .org    $0FB1
+        ret
+        .org    $0FB2
+        ret
