@@ -47,34 +47,55 @@ JP_VERFY:
         RET                     ; $002D: Verify data on CMT (stub)
         NOP
         NOP
-JP_RST30:
-        RET                     ; $0030: RST 30H vector (stub)
-        NOP
-        NOP
 
-; ==========================================
-; IM1 vectror
-; ==========================================
+        .org $0030
+        jp      $1030           ; $0030: RST 30H vector (for user hook)
+
         .org $0038
-        ei
-        reti
+        jp      $1038           ; $0038: RST 38H/IM1 vector (for timer interrupt)
 
-        .org $0040
-; ==========================================
-; Cold start
-; ==========================================
+JP_SNDON:
+        ret                     ; $003B: Sound on (stub)
+        nop
+        nop
+JP_SNDOFF:
+        ret                     ; $003E: Sound off (stub)
+        nop
+        nop
+JP_MELDY:
+        ret                     ; $0041: Melody (stub)
+        nop
+        nop
+JP_BEEP:
+        ret                     ; $0044: Beep (stub)
+        nop
+        nop
+JP_SNDTMR1:
+        ret                     ; $0047: Sound timer 1 (stub)
+        nop
+        nop
+JP_SNDTMR2:
+        ret                     ; $004A: Sound timer 2 (stub)
+        nop
+        nop
+JP_SNDTMR3:
+        ret                     ; $004D: Sound timer 3 (stub)
+        nop
+        nop
+
+        .org $0080
 MSTART:
         di
         ld      sp, $10F0
+
+        ld      hl, $1030
+        ld      (hl), $c9       ; RET
         ld      hl, $1038
-        ld      a, $C3
-        ld      (hl), a
+        ld      (hl), $c3       ; JP $0392
         inc     hl
-        ld      a, $92
-        ld      (hl), a
+        ld      (hl), $92
         inc     hl
-        ld      a, $03
-        ld      (hl), a
+        ld      (hl), $03
 
         ld      a, CURSOR_CODE
         ld      (FLSDT), a      ; Initialize cursor display character
@@ -205,6 +226,13 @@ STRCMP_NOT_EQUAL:
 
         include "keyboard.asm"
 
+; ==============================================================================
+; Clock Interrupt Handler
+; ==============================================================================
+        .org    $0392
+        ei
+        reti
+
         .org    $03BA
 ; ==============================================================================
 ; SP-1002 Public Hex Print Routines ($038A / $03C3 / $0410 / $041F)
@@ -255,26 +283,47 @@ STRCMP_NOT_EQUAL:
         include "screen.asm"
 
 ; ==============================================================================
-; SP-1002 Public Code Conversion Routines ($0BB9 ADCN / $0BCE DACN)
+; SP-1002 Public Entry ($0BB9 ADCN): Convert ASCII in A to display code in A
 ; ==============================================================================
         .org    $0BB9
 JP_ADCN:
         jp      ADCN
 
+; ==============================================================================
+; SP-1002 Public Entry ($0BCE DACN): Convert display code in A to ASCII in A
+; ==============================================================================
         .org    $0BCE
 JP_DACN:
-        ; Convert Display Code in A to ASCII in A (preserve BC, DE, HL)
         jp      DISP_TO_ASCII_CONV
 
 ; ==============================================================================
-; SP-1002 Public Routine
+; SP-1002 Internal Entry ($0DA6): Convert ASCII in A to display code in A
+; Preserves BC, DE, HL
+; ==============================================================================
+        .org    $0DA6
+        JP      ADCN_ASCII
+
+; ==============================================================================
+; SP-1002 Internal Entry ($0DB5): Write display code in A to VRAM at cursor position.
+; Preserves BC, DE, HL
+; ==============================================================================
+        .org    $0DB5
+        push    af
+        call    PRNT_DISP
+        pop     af
+        ret
+
+; ==============================================================================
+; SP-1002 Internal Entry
 ; Returns: HL = address of the current cursor position
 ; ==============================================================================
         .org    $0DDC
-        ld      hl, (FLPST)
-        ret
+        jp      UPDATE_CURSOR_ADDR
 
+; ==============================================================================
+; SP-1002 Internal Entry
+; Returns: HL = address of the current cursor position
+; ==============================================================================
         .org    $0FB1
-        ret
-        .org    $0FB2
+        ld      hl, (FLPST)
         ret

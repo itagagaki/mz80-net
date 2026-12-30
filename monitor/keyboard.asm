@@ -131,7 +131,7 @@ KEY_TABLE:
         db      $00, $00, $00, $00, "]", "?", ">", "<"  ; Row 6: b5=?, b6=>, b7=<
         db      $00, $00, $00, $00, $00, $00, $00, $00  ; Row 7
         db      $00, $00, $00, $12, $00, $00, $00, $1B  ; Row 8
-        db      $0D, $00, $14, $00, " ", $0C, $00, $16  ; Row 9
+        db      $0D, $00, $14, $00, " ", $16, $00, $18  ; Row 9
 
 ; ------------------------------------------------------------------------------
 ; GETL ($0003): Read a line into buffer pointed by DE, terminated by $0D
@@ -139,6 +139,13 @@ KEY_TABLE:
 GETL:
         push    bc
         push    hl
+        ; Clear LINE_LINK for current DSPY (and DSPY-1 if >0) so previous output never links with new input
+        ld      a, (DSPY)
+        call    CLEAR_LINE_LINK_BIT
+        or      a
+        jr      z, getl_loop
+        dec     a
+        call    CLEAR_LINE_LINK_BIT
 getl_loop:
         call    BLINK_STEP              ; Blink cursor while waiting
         call    GETKY
@@ -156,6 +163,11 @@ getl_loop:
         jr      getl_loop
 
 getl_repeat:
+        ld      a, c
+        cp      $0D                     ; Do NOT auto-repeat Enter (CR)
+        jr      z, getl_loop
+        cp      $1B                     ; Do NOT auto-repeat BREAK
+        jr      z, getl_loop 
         ld      a, REPEAT_DELAY_2
         ld      (REPEAT_CNT), a
         ld      a, c

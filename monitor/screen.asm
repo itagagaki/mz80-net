@@ -19,13 +19,14 @@ wait_vblk_low:
 
         ; Increment frame counter
         ld      a, (BLINK_CNT)
-        inc     a
-        cp      30                      ; Toggle every 30 frames (2Hz blink)
-        jr      c, blink_save_cnt
-        xor     a
+        or      a
+        jr      z, blink_toggle
+        dec     a
         ld      (BLINK_CNT), a
+        jr      blink_done
 
-        ; Toggle cursor state
+blink_toggle:
+        ld      (BLINK_CNT), a
         ld      a, (FLSST)
         or      a
         jr      nz, blink_turn_off
@@ -33,18 +34,17 @@ wait_vblk_low:
         jr      blink_done
 blink_turn_off:
         call    CURSOR_OFF
-        jr      blink_done
-blink_save_cnt:
-        ld      (BLINK_CNT), a
 blink_done:
         pop     af
         ret
 
 ; ------------------------------------------------------------------------------
 ; UPDATE_CURSOR_ADDR: Calculate current cursor VRAM address
+; Preserves BC, DE, HL
 ; ------------------------------------------------------------------------------
 UPDATE_CURSOR_ADDR:
         push    de
+        push    hl
         ld      a, (DSPY)
         call    CALC_ROW_ADDR
         ld      a, (DSPX)
@@ -52,6 +52,7 @@ UPDATE_CURSOR_ADDR:
         ld      d, $00
         add     hl, de
         ld      (FLPST), hl
+        pop     hl
         pop     de
         ret
 
@@ -92,6 +93,24 @@ TEST_LINE_LINK:
         pop     bc
         ret
 
+CLEAR_LINE_LINK_BIT:
+        push    af
+        push    bc
+        push    de
+        push    hl
+        call    CALC_LINE_LINK
+        ld      a, (hl)
+        cpl
+        ld      b, a
+        ld      a, (de)
+        and     b
+        ld      (de), a
+        pop     hl
+        pop     de
+        pop     bc
+        pop     af
+        ret
+
 ; ------------------------------------------------------------------------------
 ; CALC_ROW_ADDR: Calculate VRAM address of the row A into HL
 ; ------------------------------------------------------------------------------
@@ -113,51 +132,62 @@ CALC_ROW_ADDR:
         ret
 
 ; ------------------------------------------------------------------------------
-; CURSOR_ON: Save underlying char and draw cursor block
+; CURSOR_ON: Save underlying char and draw cursor
+; Preserves AF, BC, DE, HL
 ; ------------------------------------------------------------------------------
 CURSOR_ON:
         push    af
         push    hl
         ld      a, (FLSST)
         or      a
-        jr      nz, cur_on_done         ; Already visible
+        jr      nz, cursor_exit         ; Already visible
         ld      hl, (FLPST)
         ld      a, (hl)
         ld      (FLASH), a              ; Save original char
         ld      a, (FLSDT)
         ld      (hl), a                 ; Draw cursor
-        xor     a
+        ld      a, 1                    ; Mark cursor as visible
+cursor_reload:
+        ld      (FLSST), a
+        ld      a, 30                   ; Reload 30 frames (~0.5s blink interval)
         ld      (BLINK_CNT), a
-        inc     a
-        ld      (FLSST), a              ; Mark cursor as visible
-cur_on_done:
+cursor_exit:
         pop     hl
         pop     af
         ret
 
 ; ------------------------------------------------------------------------------
-; CURSOR_OFF: Restore original char under cursor
+; CURSOR_OFF: Restore underlying char
+; Preserves AF, BC, DE, HL
 ; ------------------------------------------------------------------------------
 CURSOR_OFF:
         push    af
         push    hl
         ld      a, (FLSST)
         or      a
-        jr      z, cur_off_done         ; Already hidden
+        jr      z, cursor_exit          ; Already hidden
         ld      hl, (FLPST)
         ld      a, (FLASH)
         ld      (hl), a                 ; Restore original char
+        xor     a                       ; Mark cursor as hidden
+        jr      cursor_reload
+
+; ------------------------------------------------------------------------------
+; SUSPEND_CURSOR: Restore underlying char and schedule immediate cursor ON
+; Preserves AF, BC, DE, HL
+; ------------------------------------------------------------------------------
+SUSPEND_CURSOR:
+        call    CURSOR_OFF
+        push    af
         xor     a
-        ld      (BLINK_CNT), a
-        ld      (FLSST), a              ; Mark cursor as hidden
-cur_off_done:
-        pop     hl
+        ld      (BLINK_CNT), a          ; Schedule immediate CURSOR_ON on next BLINK_STEP
         pop     af
         ret
 
 ; ------------------------------------------------------------------------------
 ; CLS: Clear VRAM ($00 = Space) and reset cursor to (0,0)
 ; HOME: Reset cursor to (0,0)
+; Preserves AF, BC, DE, HL
 ; ------------------------------------------------------------------------------
 CLS:
         push    af
@@ -183,17 +213,18 @@ CLS:
         pop     bc
         pop     af
 HOME:
-        call    CURSOR_OFF
+        call    SUSPEND_CURSOR
         push    af
         xor     a
         ld      (DSPX), a
         ld      (DSPY), a
         call    UPDATE_CURSOR_ADDR
         pop     af
-        jp      CURSOR_ON
+        ret
 
 ; ------------------------------------------------------------------------------
 ; SCROLL_UP: Scroll screen up by 1 line (40 chars)
+; Preserves BC, DE, HL
 ; ------------------------------------------------------------------------------
 SCROLL_UP:
         push    bc
@@ -242,27 +273,43 @@ prntt_calc:
         push    bc
         ld      b, a
 prntt_loop:
-        call    PRNTS
+        call    PRNTS                   ; TODO: Reduce UPDATE_CURSOR_ADDR calls
         djnz    prntt_loop
         pop     bc
         ret
 
 ; ------------------------------------------------------------------------------
 ; PRNT ($0012): Print character in A (ASCII) at cursor position
-; Destroy: AF
 ; ------------------------------------------------------------------------------
 PRNT:
+        bit     7, a                    ; Check if character is a display code
+        jr      nz, PRNT_DISP           ; Write to VRAM as is
+        cp      $08                     ; DEL
+        jr      z, prnt_ctl_del
+        cp      $0D                     ; CR -> newline
+        jr      z, prnt_ctl_cr
+        cp      $11                     ; Right
+        jr      z, prnt_ctl_right
+        cp      $12                     ; Left
+        jr      z, prnt_ctl_left
+        cp      $13                     ; Down
+        jr      z, prnt_ctl_down
+        cp      $14                     ; Up
+        jr      z, prnt_ctl_up
+        cp      $15                     ; HOME
+        jr      z, prnt_ctl_home
+        cp      $16                     ; CLS -> clear screen
+        jr      z, prnt_ctl_cls
+        cp      $18                     ; INS
+        jr      z, prnt_ctl_ins
+        cp      $20
+        ret     c                       ; Ignore other control codes
+        call    ADCN_ASCII              ; Convert ASCII ($20..$5F) to MZ-80K Display Code
+PRNT_DISP:
         push    bc
         push    de
         push    hl
-
-        bit     7, a                    ; Check if character is a display code
-        jr      nz, prnt_write_vram     ; Write to VRAM as is
-        cp      $20
-        jr      c, prnt_control
-        call    ADCN_ASCII              ; Convert ASCII ($20..$5F) to MZ-80K Display Code
-prnt_write_vram:
-        call    CURSOR_OFF
+        call    SUSPEND_CURSOR
         ld      hl, (FLPST)
         ld      (hl), a                 ; Write display code to VRAM
 
@@ -270,107 +317,83 @@ prnt_write_vram:
         ld      a, (DSPX)
         inc     a
         cp      40
-        jr      c, prnt_save_x
-        ; Set line link flag and Wrap to next line
+        jr      nc, prnt_wrap
+        ld      (DSPX), a
+        call    UPDATE_CURSOR_ADDR
+        jr      prnt_exit
+
+prnt_wrap:
         ld      a, (DSPY)
         call    CALC_LINE_LINK
         or      (hl)
-        ld      (de), a
-prnt_cr:
+        ld      (de), a                 ; Set line link flag and Wrap to next line
         call    LETNL
-        jr      prnt_exit
-
-prnt_control:
-        cp      $08                     ; DEL
-        jr      z, prnt_del
-        cp      $0D                     ; CR -> newline
-        jr      z, prnt_cr
-        cp      $0C                     ; CLS -> clear screen
-        jr      z, prnt_cls
-        cp      $11                     ; Right
-        jr      z, prnt_right
-        cp      $12                     ; Left
-        jr      z, prnt_left
-        cp      $13                     ; Down
-        jr      z, prnt_down
-        cp      $14                     ; Up
-        jr      z, prnt_up
-        cp      $15                     ; HOME
-        jr      z, prnt_home
-        cp      $16                     ; INS
-        jr      z, prnt_ins
-        jr      prnt_exit               ; Ignore other control codes
-
-prnt_right:
-        ld      a, (DSPX)
-        inc     a
-        cp      40
-        jr      c, prnt_save_x_after_cursor_off
-        jr      prnt_cr
-
-prnt_left:
-        ld      a, (DSPX)
-        or      a
-        jr      z, prnt_left_wrap
-        dec     a
-prnt_save_x_after_cursor_off:
-        call    CURSOR_OFF
-prnt_save_x:
-        ld      (DSPX), a
-        jr      prnt_done
-
-prnt_left_wrap:
-        ld      a, (DSPY)
-        or      a
-        jr      z, prnt_exit
-        call    CURSOR_OFF
-        dec     a
-        ld      (DSPY), a
-        ld      a, 39
-        jr      prnt_save_x
-
-prnt_down:
-        call    CURSOR_OFF
-        ld      a, (DSPY)
-        inc     a
-        cp      25
-        jr      c, prnt_save_y
-        call    SCROLL_UP
-        ld      a, 24
-        jr      prnt_save_y
-
-prnt_up:
-        ld      a, (DSPY)
-        or      a
-        jr      z, prnt_exit
-        dec     a
-        call    CURSOR_OFF
-prnt_save_y:
-        ld      (DSPY), a
-prnt_done:
-        call    UPDATE_CURSOR_ADDR
-        call    CURSOR_ON
 prnt_exit:
         pop     hl
         pop     de
         pop     bc
         ret
 
-prnt_home:
-        call    HOME
-        jr      prnt_exit
+prnt_ctl_del:
+        jp      BACKSPACE_CHAR          ; then return
 
-prnt_del:
-        call    BACKSPACE_CHAR
-        jr      prnt_exit
+prnt_ctl_right:
+        call    SUSPEND_CURSOR
+        ld      a, (DSPX)
+        inc     a
+        cp      40
+        jr      c, prnt_ctl_save_x
+prnt_ctl_cr:
+        jp      LETNL                   ; then return
 
-prnt_ins:
-        call    INSERT_BLANK
-        jr      prnt_exit
+prnt_ctl_left:
+        call    SUSPEND_CURSOR
+        ld      a, (DSPX)
+        or      a
+        jr      z, prnt_ctl_left_wrap
+        dec     a
+prnt_ctl_save_x:
+        ld      (DSPX), a
+prnt_ctl_cursor_moved:
+        jp      UPDATE_CURSOR_ADDR      ; then return
 
-prnt_cls:
-        call    CLS
-        jr      prnt_exit
+prnt_ctl_down:
+        call    SUSPEND_CURSOR
+        ld      a, (DSPY)
+        inc     a
+        cp      25
+        jr      c, prnt_ctl_save_y
+        call    SCROLL_UP
+        ld      a, 24
+        jr      prnt_ctl_save_y
+
+prnt_ctl_up:
+        call    SUSPEND_CURSOR
+        ld      a, (DSPY)
+        or      a
+        ret     z
+        dec     a
+prnt_ctl_save_y:
+        ld      (DSPY), a
+        jr      prnt_ctl_cursor_moved
+
+prnt_ctl_home:
+        jp      HOME            ; then return
+
+prnt_ctl_cls:
+        jp      CLS             ; then return
+
+prnt_ctl_ins:
+        jp      INSERT_BLANK    ; then return
+
+prnt_ctl_left_wrap:
+        ld      a, (DSPY)
+        or      a
+        ret     z
+        dec     a
+        ld      (DSPY), a
+        ld      a, 39
+        jr      prnt_ctl_save_x
 
 ; ------------------------------------------------------------------------------
 ; MSG ($0015): Print string pointed by DE until $0D (CR), ignoring control codes
@@ -415,7 +438,7 @@ NL:
         or      a
         ret     z
 LETNL:
-        call    CURSOR_OFF
+        call    SUSPEND_CURSOR
         xor     a
         ld      (DSPX), a
         ld      a, (DSPY)
@@ -426,21 +449,22 @@ LETNL:
         ld      a, 24
 letnl_save:
         ld      (DSPY), a
-        call    UPDATE_CURSOR_ADDR
-        jp      CURSOR_ON
+        jp      UPDATE_CURSOR_ADDR      ; then return
 
 ; ------------------------------------------------------------------------------
 ; BACKSPACE_CHAR: Move cursor left by 1 (wrapping up if X=0) and clear cell
 ; Destroy: AF
+; TODO: 連結先の行の末尾が空白になったら CLEAR_LINE_LINK_BIT を呼ぶべきかもしれない
+; 現在の実装では、41 文字入力したあとに1文字消して40文字に戻した場合は行リンクが残る
 ; ------------------------------------------------------------------------------
 BACKSPACE_CHAR:
-        call    CURSOR_OFF
+        call    SUSPEND_CURSOR
         ld      a, (DSPX)
         or      a
         jr      nz, bs_dec_x
         ld      a, (DSPY)
         or      a
-        jr      z, bs_exit              ; Already at (0, 0)
+        ret     z                     ; Already at (0, 0)
         dec     a
         ld      (DSPY), a
         ld      a, 40
@@ -450,7 +474,7 @@ bs_dec_x:
         call    UPDATE_CURSOR_ADDR
         push    bc
         call    CALC_DRAG_COLS          ; BC = number of columns to drag
-        jr      z, bs_done
+        jr      z, drag_done
         push    de
         push    hl
         ld      hl, (FLPST)
@@ -462,19 +486,18 @@ bs_dec_x:
         ld      (hl), $00
         pop     hl
         pop     de
-bs_done:
+drag_done:
         pop     bc
-bs_exit:
-        jp      CURSOR_ON
+        ret
 
 ; ------------------------------------------------------------------------------
 ; INSERT_BLANK: Insert a blank character at the current cursor position
 ; ------------------------------------------------------------------------------
 INSERT_BLANK:
-        call    CURSOR_OFF
+        call    SUSPEND_CURSOR
         push    bc
         call    CALC_DRAG_COLS          ; BC = number of columns to drag
-        jr      z, bs_done
+        jr      z, drag_done
         push    de
         push    hl
         ld      hl, (FLPST)
@@ -487,7 +510,7 @@ INSERT_BLANK:
         ld      (hl), $00
         pop     hl
         pop     de
-        jr      bs_done
+        jr      drag_done       ; then return
 
 ; ------------------------------------------------------------------------------
 ; CALC_DRAG_COLS: Calculate the number of columns to drag for insert/delete operations

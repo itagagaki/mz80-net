@@ -92,6 +92,19 @@ async function bootstrap(): Promise<void> {
     const h = loadMztBlock(hal, block);
     const isExecutable = h.attribute === 0x01 && h.execAddr !== 0x0000;
 
+    // Debug: dump memory ranges for inspection
+    // for (const [start, end] of [[0x1340, 0x1370], [0x3D80, 0x3DB0]]) {
+    //   const dump: string[] = [];
+    //   for (let addr = start; addr <= end; addr += 16) {
+    //     const bytes = [];
+    //     for (let i = 0; i < 16; i++) {
+    //       bytes.push(hal.readMemory(addr + i).toString(16).toUpperCase().padStart(2, '0'));
+    //     }
+    //     dump.push(`$${addr.toString(16).toUpperCase()}: ${bytes.join(' ')}`);
+    //   }
+    //   console.log(dump.join('\n'));
+    // }
+
     if (isExecutable) {
       cpu.regs.sp = 0x10f0;
       cpu.regs.halted = 0;
@@ -162,21 +175,22 @@ async function bootstrap(): Promise<void> {
   function frame(): void {
     targetTStates += TSTATES_PER_FRAME;
 
-      if (false && userProgramRunning) {
-        // For investigation purposes, trace ROM calls after MZT start
-        const trace: string[] = [];
-        for (let i = 0; i < 2000 && !cpu.regs.halted; i++) {
-          const pc = cpu.regs.pc;
-          if (pc < 0x1000) {
-            trace.push('$' + pc.toString(16).toUpperCase().padStart(4, '0'));
-          }
-          cpu.step();
-        }
-        console.log('ROM calls after MZT start:', [...new Set(trace)]);
-      } else {
-        while (hal.tStateCount < targetTStates && !cpu.regs.halted) {
-        cpu.step();
+     // For debugging purposes
+    const recentPcs: string[] = [];
+    let prevPc = 0;
+
+    while (hal.tStateCount < targetTStates && !cpu.regs.halted) {
+      // Debug
+      if (userProgramRunning) {
+        const pc = cpu.regs.pc;
+        if (recentPcs.length > 25) recentPcs.shift();
+        recentPcs.push('$' + pc.toString(16).toUpperCase().padStart(4, '0'));
+        if (pc < 0x1000 && prevPc >= 0x1000) {
+          console.log(`RAM ($${prevPc.toString(16).toUpperCase().padStart(4, '0')}) -> ROM ($${pc.toString(16).toUpperCase().padStart(4, '0')})`);
+        }        
+        prevPc = pc;
       }
+      cpu.step();
     }
 
     // Extract and render the VRAM ($D000 - $D3E7)
