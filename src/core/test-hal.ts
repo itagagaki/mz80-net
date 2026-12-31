@@ -15,6 +15,10 @@ export class TestHal implements Hal {
   private readonly activeKeys = new Map<string, MatrixPos>();
 
   constructor(rom: Uint8Array) {
+    this.setRom(rom);
+  }
+
+  public setRom(rom: Uint8Array): void {
     this.memory.set(rom.subarray(0, 0x1000), 0x0000);
   }
 

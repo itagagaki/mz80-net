@@ -76,7 +76,6 @@ async function bootstrap(): Promise<void> {
   }
 
   const romInput = document.getElementById('rom-input') as HTMLInputElement | null;
-
   romInput?.addEventListener('change', async (e) => {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -84,14 +83,26 @@ async function bootstrap(): Promise<void> {
     if (!file) return;
 
     const buffer = await file.arrayBuffer();
-    hal.loadRom(new Uint8Array(buffer));
+    hal.setRom(new Uint8Array(buffer));
     cpu.regs.sp = 0x10f0;
     cpu.regs.halted = 0;
     cpu.regs.pc = 0x0000;
-    if (statusEl) {
-      statusEl.textContent = `ROM LOADED: ${file.name} (${buffer.byteLength}B) - Reset to $0000`;
-    }
+    // if (statusEl) {
+    //   statusEl.textContent = `ROM LOADED: ${file.name} (${buffer.byteLength}B) - Reset to $0000`;
+    // }
     input.value = '';
+  });
+
+  const restoreRomBtn = document.getElementById('restore-rom-btn') as HTMLButtonElement | null;
+  restoreRomBtn?.addEventListener('click', async (e) => {
+    restoreRomBtn.blur();
+    hal.setRom(rom);
+    cpu.regs.sp = 0x10f0;
+    cpu.regs.halted = 0;
+    cpu.regs.pc = 0x0000;
+    // if (statusEl) {
+    //   statusEl.textContent = `ROM RESTORED - Reset to $0000`;
+    // }
   });
 
   const mztInput = document.getElementById('mzt-input') as HTMLInputElement | null;
