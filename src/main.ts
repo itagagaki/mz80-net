@@ -11,16 +11,20 @@ const TSTATES_PER_FRAME = Math.floor(CPU_CLOCK_HZ / FPS);
 const VRAM_START = 0xd000;
 const VRAM_SIZE = 40 * 25;
 
-function fitCanvasToIntegerScale(canvas: HTMLCanvasElement, targetPhysicalWidth = 800): void {
+function setScale(canvas: HTMLCanvasElement, scale: number): void {
   const dpr = window.devicePixelRatio || 1;
-  // Calculate the magnification factor that produces an integer multiple of 320 physical pixels (e.g. 2x, 3x, etc.).
-  const scale = Math.max(1, Math.round((targetPhysicalWidth * dpr) / 320));
   const physicalW = 320 * scale;
   const physicalH = 200 * scale;
-
   // Set the CSS logical size by calculating back from the physical size (resulting in an exact integer multiple of physical pixels).
   canvas.style.width = `${physicalW / dpr}px`;
   canvas.style.height = `${physicalH / dpr}px`;
+  for (let i = 1; i <= 9; i++) {
+    const btn = document.getElementById(`scale-x${i}-btn`);
+    if (btn) {
+      btn.blur();
+      btn.style.borderWidth = i === scale ? '2px' : '1px';
+    }
+  }
 }
 
 async function bootstrap(): Promise<void> {
@@ -31,8 +35,17 @@ async function bootstrap(): Promise<void> {
   if (!canvas) {
     throw new Error('Canvas #crt not found');
   }
-  fitCanvasToIntegerScale(canvas);
-
+  setScale(canvas, 4);
+  document.getElementById('scale-x1-btn')?.addEventListener('click', () => setScale(canvas, 1));
+  document.getElementById('scale-x2-btn')?.addEventListener('click', () => setScale(canvas, 2));
+  document.getElementById('scale-x3-btn')?.addEventListener('click', () => setScale(canvas, 3));
+  document.getElementById('scale-x4-btn')?.addEventListener('click', () => setScale(canvas, 4));
+  document.getElementById('scale-x5-btn')?.addEventListener('click', () => setScale(canvas, 5));
+  document.getElementById('scale-x6-btn')?.addEventListener('click', () => setScale(canvas, 6));
+  document.getElementById('scale-x7-btn')?.addEventListener('click', () => setScale(canvas, 7));
+  document.getElementById('scale-x8-btn')?.addEventListener('click', () => setScale(canvas, 8));
+  document.getElementById('scale-x9-btn')?.addEventListener('click', () => setScale(canvas, 9));
+  
   // 1. Load custom CGROM and the monitor ROM
   const cgrom = buildCgrom();
   const res = await fetch('/monitor.rom');

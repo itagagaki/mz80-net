@@ -21,20 +21,42 @@
       margin: 5px;
       padding-left: 20px;
     }
+    #main-container {
+      display: flex;
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 20px;
+    }
+    #emulator-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    #info-container {
+      align-items: center;
+      margin-top: 20px;
+      font-family: monospace;
+      color: #88cc88;
+    }
+    #crt-control {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+    }
+    canvas#crt {
+      display: block;
+      background-color: #000;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
     .crt-bezel {
       padding: 20px;
       background-color: #1e1e1e;
       border: 4px solid #333;
       border-radius: 12px;
       box-shadow: 0 0 30px rgba(0, 255, 0, 0.12);
-    }
-    canvas {
-      display: block;
-      width: 640px;
-      height: 400px;
-      background-color: #000;
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
     }
     .button {
       background: #1a2e1a;
@@ -49,34 +71,17 @@
       font-size: 14px;
       color: #88cc88;
     }
-    #mzt-status {
-      margin-top:20px;
-      font-family: monospace;
-      font-size: 13px;
-    }
-    #main-container {
-      display: flex;
-      flex-direction: row;
-      align-items: flex-start;
-      gap: 20px;
-    }
-    #emulator-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    #info-container {
-      align-items: center;
-      margin-top: 20px;
-      font-family: monospace;
-      color: #88cc88;
-    }
     .info-block {
       margin-top: 12px;
       margin-bottom: 12px;
       padding: 10px;
       border: 1px solid #33ff33;
       border-radius: 8px;
+    #mzt-status {
+      margin-top: 12px;
+      font-family: monospace;
+      font-size: 13px;
+    }
     }
   </style>
 </head>
@@ -85,6 +90,19 @@
   <div id="main-container">
 
     <div id="emulator-container">
+
+      <div id="crt-control">
+          <button id="scale-x1-btn" class="button">x1</button>
+          <button id="scale-x2-btn" class="button">x2</button>
+          <button id="scale-x3-btn" class="button">x3</button>
+          <button id="scale-x4-btn" class="button">x4</button>
+          <button id="scale-x5-btn" class="button">x5</button>
+          <button id="scale-x6-btn" class="button">x6</button>
+          <button id="scale-x7-btn" class="button">x7</button>
+          <button id="scale-x8-btn" class="button">x8</button>
+          <button id="scale-x9-btn" class="button">x9</button>
+      </div>
+
       <!-- CRT bezel and canvas for the emulator display -->
       <div class="crt-bezel">
         <canvas id="crt" width="320" height="200"></canvas>
