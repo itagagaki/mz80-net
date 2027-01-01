@@ -1,6 +1,6 @@
 import { Z80 } from 'z80-emulator';
 import { buildCgrom } from './core/cgrom-data.js';
-import { TestHal } from './core/test-hal.js';
+import { Mz80kHal } from './core/mz80k-hal.js';
 import { CrtRenderer } from './ui/crt-renderer.js';
 import { loadMztBlock, MztBlock, parseMztBlocks } from './core/mzt-loader.js';
 
@@ -59,7 +59,7 @@ async function bootstrap(): Promise<void> {
   const rom = new Uint8Array(await res.arrayBuffer());
 
   // 2. Initialize the Z80, HAL, and renderer
-  const hal = new TestHal(rom);
+  const hal = new Mz80kHal(rom);
   const cpu = new Z80(hal);
   const renderer = new CrtRenderer(canvas);
 
@@ -234,7 +234,19 @@ async function bootstrap(): Promise<void> {
         }        
         prevPc = pc;
       }
+
+      const prevTStates = hal.tStateCount;
       cpu.step();
+      const elapsed = hal.tStateCount - prevTStates;
+
+      // 8253 PIT を経過 Tステート分だけ進める
+      hal.pit.tick(elapsed);
+
+      // IM 1 割り込み要求（IFF1 が有効な場合のみ受理してエッジラッチをクリア）
+      if (hal.pit.irqPending && cpu.regs.iff1) {
+        hal.pit.irqPending = false;
+        cpu.maskableInterrupt();
+      }
     }
 
     // Extract and render the VRAM ($D000 - $D3E7)

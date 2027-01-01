@@ -1,10 +1,12 @@
 // MZ-80K Hardware Abstraction Layer (HAL)
 import { Hal } from 'z80-emulator';
 import { CHAR_MAP, CODE_MAP, MatrixPos } from './keyboard-matrix.js';
+import { Pit8253 } from './pit8253.js';
 
-export class TestHal implements Hal {
+export class Mz80kHal implements Hal {
   public tStateCount = 0;
   public readonly memory = new Uint8Array(65536);
+  public readonly pit = new Pit8253();
 
   // key matrix (10 rows x 8 bits, active Low: 0xFF when not pressed)
   private readonly keyRows = new Uint8Array(10).fill(0xff);
@@ -71,10 +73,15 @@ export class TestHal implements Hal {
     }
   }
 
+  public advanceTStates(tStates: number): void {
+    this.tStateCount += tStates;
+    this.pit.tick(tStates);
+  }
+ 
   readMemory(address: number): number {
     const addr = address & 0xffff;
 
-    // $E001: 8255 Port B (選択中の行のキー状態)
+    // $E001: 8255 Port B (key state of the currently selected row)
     if (addr === 0xe001) {
       return this.selectedKeyRow < 10 ? this.keyRows[this.selectedKeyRow] : 0xff;
     }
@@ -87,16 +94,50 @@ export class TestHal implements Hal {
       return vblk | 0x7f; // set the other bits to High temporarily
     }
 
+    // $E004-$E006: 8253 PIT Counter 0..2
+    if (addr === 0xe004) return this.pit.readCounter(0);
+    if (addr === 0xe005) return this.pit.readCounter(1);
+    if (addr === 0xe006) return this.pit.readCounter(2);
+    if (addr === 0xe007) return 0xff; // Write-only control register
+
+    // if (addr >= 0xe000 && addr <= 0xffff && addr !== 0xe008) {
+    //   console.log(`Read from unhandled I/O port $${addr.toString(16).toUpperCase()}`);
+    // }
+
     return this.memory[addr];
   }
 
   writeMemory(address: number, value: number): void {
     const addr = address & 0xffff;
-    if (addr < 0x1000) return;
+    if (addr < 0x1000) return;  // ROM area
 
     // $E000: 8255 Port A (lower 4 bits select the key scan row)
     if (addr === 0xe000) {
       this.selectedKeyRow = value & 0x0f;
+      return;
+    }
+
+    // $E004-$E007: 8253 PIT
+    if (addr === 0xe004) {
+      this.pit.writeCounter(0, value);
+      return;
+    }
+    if (addr === 0xe005) {
+      this.pit.writeCounter(1, value);
+      return;
+    }
+    if (addr === 0xe006) {
+      this.pit.writeCounter(2, value);
+      return;
+    }
+    if (addr === 0xe007) {
+      this.pit.writeControl(value);
+      return;
+    }
+
+    // $E008: Sound gate & PIT interrupt control
+    if (addr === 0xe008) {
+      this.pit.writePortE008(value);
       return;
     }
 
@@ -107,11 +148,4 @@ export class TestHal implements Hal {
   readPort(_address: number): number { return 0xff; }
   writePort(_address: number, _value: number): void {}
   contendPort(_address: number): void {}
-
-  public loadRom(romData: Uint8Array): void {
-    const len = Math.min(romData.length, 0x1000);
-    for (let i = 0; i < len; i++) {
-      this.memory[i] = romData[i];
-    }
-  }
 }
