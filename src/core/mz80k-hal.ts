@@ -1,3 +1,4 @@
+// MZ-80K Hardware Abstraction Layer (HAL)
 import { Hal } from 'z80-emulator';
 import { CHAR_MAP, CODE_MAP, MatrixPos } from './keyboard-matrix.js';
 
