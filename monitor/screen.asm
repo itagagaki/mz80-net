@@ -244,18 +244,18 @@ SCROLL_UP:
         ret
 
 ; ------------------------------------------------------------------------------
-; PRNTS ($000C): Output a space
+; Implementation for PRNTS ($000C): Output a space
 ; Destroy: AF
 ; ------------------------------------------------------------------------------
-PRNTS:
+PRNTS_IMPL:
         ld      a, $20
-        jp      PRNT
+        jp      PRNT_IMPL
 
 ; ------------------------------------------------------------------------------
-; PRNTT ($000F): Output tab
+; Implementation for PRNTT ($000F): Output tab
 ; Destroy: AF
 ; ------------------------------------------------------------------------------
-PRNTT:
+PRNTT_IMPL:
         ld      a, (DSPX)
 prntt_calc:
         sub     10
@@ -264,7 +264,7 @@ prntt_calc:
         push    bc
         ld      b, a
 prntt_loop:
-        call    PRNTS                   ; TODO: Reduce UPDATE_CURSOR_ADDR calls
+        call    PRNTS_IMPL                   ; TODO: Reduce UPDATE_CURSOR_ADDR calls
         djnz    prntt_loop
         pop     bc
         ret
@@ -283,12 +283,12 @@ prnt_ctl_del:
         jp      BACKSPACE_CHAR  ; then return
 
 prnt_ctl_cr:
-        jp      LETNL           ; then return
+        jp      LETNL_IMPL      ; then return
 
 ; ------------------------------------------------------------------------------
-; PRNT ($0012): Print character in A (ASCII) at cursor position
+; Implementation for PRNT ($0012): Print character in A (ASCII) at cursor position
 ; ------------------------------------------------------------------------------
-PRNT:
+PRNT_IMPL:
         bit     7, a                    ; Check if character is a display code
         jr      nz, PRNT_DISP           ; Write to VRAM as is
         cp      $08                     ; DEL
@@ -339,7 +339,7 @@ prnt_wrap:
         call    CALC_LINE_LINK
         or      (hl)
         ld      (de), a                 ; Set line link flag and Wrap to next line
-        call    LETNL
+        call    LETNL_IMPL
 prnt_exit:
         pop     hl
         pop     de
@@ -395,18 +395,18 @@ prnt_ctl_left_wrap:
         jr      prnt_ctl_save_x
 
 ; ------------------------------------------------------------------------------
-; MSG ($0015): Print string pointed by DE until $0D (CR), ignoring control codes
+; Implementation for MSG ($0015): Print string pointed by DE until $0D (CR), ignoring control codes
 ; Returns: DE = address of the terminating $0D
 ; Destroy: AF
 ; ------------------------------------------------------------------------------
-MSG:
+MSG_IMPL:
 msg_loop:
         ld      a, (de)
         cp      $0D
         jr      z, msg_done
         cp      $20
         jr      c, msg_skip
-        call    PRNT
+        call    PRNT_IMPL
 msg_skip:
         inc     de
         jr      msg_loop
@@ -414,29 +414,28 @@ msg_done:
         ret
 
 ; ------------------------------------------------------------------------------
-; MSGX ($0018): Print string pointed by DE until $0D (CR), processing control codes
+; Implementation for MSGX ($0018): Print string pointed by DE until $0D (CR), processing control codes
 ; Returns: DE = address of the terminating $0D
 ; Destroy: AF
 ; ------------------------------------------------------------------------------
-MSGX:
+MSGX_IMPL:
 msgx_loop:
         ld      a, (de)
         cp      $0D
-        jr      z, msg_done
-        call    PRNT
+        ret     z
+        call    PRNT_IMPL
         inc     de
         jr      msgx_loop
 
 ; ------------------------------------------------------------------------------
-; LETNL ($0006): Carriage Return + Line Feed
-; NL ($0009): Conditional line feed
+; Implementation for LETNL ($0006): Carriage Return + Line Feed and NL ($0009): Conditional line feed
 ; Destroy: AF
 ; ------------------------------------------------------------------------------
-NL:
+NL_IMPL:
         ld      a, (DSPX)
         or      a
         ret     z
-LETNL:
+LETNL_IMPL:
         call    SUSPEND_CURSOR
         xor     a
         ld      (DSPX), a
@@ -534,35 +533,45 @@ calc_remain:
         ret
 
 ; ------------------------------------------------------------------------------
-; ADCN: Convert ASCII in A to MZ-80K Display Code in A
+; Implementation for ADCN ($0BB9): Convert ASCII in A to MZ-80K Display Code in A
+; Preserves BC, DE, HL
 ; ------------------------------------------------------------------------------
-ADCN:
-        ; Convert ASCII in A to Display Code in A (preserve BC, DE, HL)
+ADCN_IMPL:
         bit     7, a
         ret     nz                      ; $80..$FF -> return as-is
-
         cp      $20
-        jr      c, adcn_ctrl            ; Control code (< $20) -> return $00
-ADCN_ASCII:
+        jr      nc, adcn_ascii
+        ; Control code (< $20) -> return $00
+        xor     a
+        ret
+
+adcn_ascii:
         cp      $60
         jr      c, adcn_lookup
         sub     $20                     ; 'a'..'z' -> 'A'..'Z'
 adcn_lookup:
-        push    de
-        push    hl
         sub     $20
+        push    hl
+        ld      hl, ASCII_TO_DISP_TBL
+lookup:
+        push    de
         ld      e, a
         ld      d, $00
-        ld      hl, ASCII_TO_DISP_TBL
         add     hl, de
         ld      a, (hl)
-        pop     hl
         pop     de
+        pop     hl
         ret
 
-adcn_ctrl:
-        xor     a
-        ret
+; ------------------------------------------------------------------------------
+; Implementation for DACN ($0BCE): Convert MZ-80K Display Code in A to ASCII in A
+; ------------------------------------------------------------------------------
+DACN_IMPL:
+        bit     7, a
+        ret     nz                      ; $80..$FF -> return as-is
+        push    hl
+        ld      hl, DISP_TO_ASCII_TBL
+        jr      lookup
 
 ; ------------------------------------------------------------------------------
 ; VRAM_TO_ASCII_CONV: Convert MZ-80K Display Code in A to ASCII in A
@@ -570,28 +579,10 @@ adcn_ctrl:
 ; ------------------------------------------------------------------------------
 VRAM_TO_ASCII_CONV:
         cp      $C1
-        jr      c, DISP_TO_ASCII_CONV
+        jr      c, DACN_IMPL
         cp      $C9
-        jr      nc, DISP_TO_ASCII_CONV
+        jr      nc, DACN_IMPL
         sub     $B0
-        ret
-
-; ------------------------------------------------------------------------------
-; DISP_TO_ASCII_CONV: Convert MZ-80K Display Code in A to ASCII in A
-; ------------------------------------------------------------------------------
-DISP_TO_ASCII_CONV:
-        bit     7, a
-        ret     nz                      ; $80..$FF -> return as-is
-
-        push    de
-        push    hl
-        ld      e, a
-        ld      d, $00
-        ld      hl, DISP_TO_ASCII_TBL
-        add     hl, de
-        ld      a, (hl)
-        pop     hl
-        pop     de
         ret
 
 ; ------------------------------------------------------------------------------

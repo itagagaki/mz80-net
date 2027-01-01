@@ -2,9 +2,9 @@
 ; keyboard.asm - MZ-80K 8255 PPI Keyboard Scan (Part 1: BRKEY & GETKY)
 ; ==============================================================================
 ; ------------------------------------------------------------------------------
-; BRKEY ($001E): Check if BREAK (Row 8, Bit 7) is pressed -> Z=1 if pressed
+; Implementation for BRKEY ($001E): Check if BREAK (Row 8, Bit 7) is pressed -> Z=1 if pressed
 ; ------------------------------------------------------------------------------
-BRKEY:
+BRKEY_IMPL:
         ld      a, $08
         ld      (KEY_PA), a
         ld      a, (KEY_PB)
@@ -12,9 +12,9 @@ BRKEY:
         ret
 
 ; ------------------------------------------------------------------------------
-; GETKY ($001B): Scan keyboard and return ASCII in A (0 if none pressed)
+; Implementation for GETKY ($001B): Scan keyboard and return ASCII in A (0 if none pressed)
 ; ------------------------------------------------------------------------------
-GETKY:
+GETKY_IMPL:
         push    bc
         push    de
         push    hl
@@ -134,9 +134,9 @@ KEY_TABLE:
         db      $0D, $00, $14, $00, " ", $16, $00, $18  ; Row 9
 
 ; ------------------------------------------------------------------------------
-; GETL ($0003): Read a line into buffer pointed by DE, terminated by $0D
+; Implementation for GETL ($0003): Read a line into buffer pointed by DE, terminated by $0D
 ; ------------------------------------------------------------------------------
-GETL:
+GETL_IMPL:
         push    bc
         push    hl
         xor     a
@@ -150,7 +150,7 @@ GETL:
         call    CLEAR_LINE_LINK_BIT
 getl_loop:
         call    BLINK_STEP              ; Blink cursor while waiting
-        call    GETKY
+        call    GETKY_IMPL
         ld      c, a
         ld      a, (LAST_KEY)
         cp      c
@@ -236,7 +236,7 @@ getl_check_quote:
         jr      z, getl_echo
         add     a, $b0
 getl_echo:
-        call    PRNT                    ; Echo character
+        call    PRNT_IMPL               ; Echo character
         jr      getl_loop
 
 getl_break:
@@ -245,7 +245,7 @@ getl_break:
         jr      getl_done_nl
 
 getl_cr:
-        call    CURSOR_OFF
+        call    SUSPEND_CURSOR
         push    de
         ld      a, (DSPY)
         or      a
@@ -311,4 +311,4 @@ getl_cr_copy_done:
 getl_done_nl:
         pop     hl
         pop     bc
-        jp      LETNL
+        jp      LETNL_IMPL      ; then return

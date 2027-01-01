@@ -5,45 +5,45 @@
 ; ==========================================
 ; SP-1002 compatible monitor call jump table
 ; ==========================================
-JP_MSSTART:
-        JP      MSTART          ; $0000: Cold start
-JP_GETL:
-        JP      GETL            ; $0003: Get line into buffer (DE=buffer start)
-JP_LETNL:
-        JP      LETNL           ; $0006: Line feed
-JP_NL:
-        JP      NL              ; $0009: Conditional line feed
-JP_PRNTS:
-        JP      PRNTS           ; $000C: Output a space
-JP_PRNTT:
-        JP      PRNTT           ; $000F: Output tab
-JP_PRNT:
-        JP      PRNT            ; $0012: Output 1 character (A=ASCII)
-JP_MSG:
-        JP      MSG             ; $0015: Output string; control codes are ignored (DE=first, $0D terminated)
-JP_MSGX:
-        JP      MSGX            ; $0018: Output string; control codes are processed (DE=first, $0D terminated)
-JP_GETKY:
-        JP      GETKY           ; $001B: Get key from keyboard
-JP_BRKEY:
-        JP      BRKEY           ; $001E: Check if BREAK key is pressed
-JP_WRINF:
+MSSTART:
+        JP      MSTART_IMPL     ; $0000: Cold start
+GETL:
+        JP      GETL_IMPL       ; $0003: Get line into buffer (DE=buffer start)
+LETNL:
+        JP      LETNL_IMPL      ; $0006: Line feed
+NL:
+        JP      NL_IMPL         ; $0009: Conditional line feed
+PRNTS:
+        JP      PRNTS_IMPL      ; $000C: Output a space
+PRNTT:
+        JP      PRNTT_IMPL      ; $000F: Output tab
+PRNT:
+        JP      PRNT_IMPL       ; $0012: Output 1 character (A=ASCII)
+MSG:
+        JP      MSG_IMPL        ; $0015: Output string; control codes are ignored (DE=first, $0D terminated)
+MSGX:
+        JP      MSGX_IMPL       ; $0018: Output string; control codes are processed (DE=first, $0D terminated)
+GETKY:
+        JP      GETKY_IMPL      ; $001B: Get key from keyboard
+BRKEY:
+        JP      BRKEY_IMPL      ; $001E: Check if BREAK key is pressed
+WRINF:
         RET                     ; $0021: Write information block to CMT (stub)
         NOP
         NOP
-JP_WRDAT:
+WRDAT:
         RET                     ; $0024: Write data block to CMT (stub)
         NOP
         NOP
-JP_RDINF:
+RDINF:
         RET                     ; $0027: Read information block from CMT (stub)
         NOP
         NOP
-JP_RDDAT:
+RDDAT:
         RET                     ; $002A: Read data block from CMT (stub)
         NOP
         NOP
-JP_VERFY:
+VERFY:
         RET                     ; $002D: Verify data on CMT (stub)
         NOP
         NOP
@@ -54,37 +54,37 @@ JP_VERFY:
         .org $0038
         jp      $1038           ; $0038: RST 38H/IM1 vector (for timer interrupt)
 
-JP_SNDON:
+SNDON:
         ret                     ; $003B: Sound on (stub)
         nop
         nop
-JP_SNDOFF:
+SNDOFF:
         ret                     ; $003E: Sound off (stub)
         nop
         nop
-JP_MELDY:
+MELDY:
         ret                     ; $0041: Melody (stub)
         nop
         nop
-JP_BEEP:
+BEEP:
         ret                     ; $0044: Beep (stub)
         nop
         nop
-JP_SNDTMR1:
+SNDTMR1:
         ret                     ; $0047: Sound timer 1 (stub)
         nop
         nop
-JP_SNDTMR2:
+SNDTMR2:
         ret                     ; $004A: Sound timer 2 (stub)
         nop
         nop
-JP_SNDTMR3:
+SNDTMR3:
         ret                     ; $004D: Sound timer 3 (stub)
         nop
         nop
 
         .org $0080
-MSTART:
+MSTART_IMPL:
         di
         ld      sp, $10F0
 
@@ -104,13 +104,13 @@ MSTART:
         ld      (LAST_KEY), a   ; Initialize previous key code for edge detection
         call    CLS             ; Clear screen & initialize cursor (0,0)
         ld      de, MSG_BANNER
-        call    JP_MSG          ; Display banner
-        call    JP_LETNL
+        call    MSG_IMPL        ; Display banner
+        call    LETNL_IMPL
 CMD_LOOP:
         ld      a, '*'          ; Print prompt '*'
-        call    JP_PRNT
+        call    PRNT_IMPL
         ld      de, BUFFER
-        call    JP_GETL         ; Wait for user input + echo
+        call    GETL_IMPL         ; Wait for user input + echo
         call    SKIP_PROMPT
         ld      a, (de)
         cp      $0D
@@ -124,14 +124,14 @@ CMD_LOOP:
         call    STRCMP
         jr      z, RUN_CG
         ld      de, MSG_UNDER_CONSTRUCTION
-        call    JP_MSG
-        call    JP_LETNL
+        call    MSG_IMPL
+        call    LETNL_IMPL
         jr      CMD_LOOP
 
 RUN_I_LOVE_ITAGAKI:
         ld      de, MSG_THANK_YOU
-        call    JP_MSG
-        call    JP_LETNL
+        call    MSG_IMPL
+        call    LETNL_IMPL
         jr      CMD_LOOP
 
 RUN_CG:
@@ -150,7 +150,7 @@ cg_dump_loop_col:
         ld      d, a
         inc     hl
         djnz    cg_dump_loop_col
-        call    JP_LETNL
+        call    LETNL_IMPL
         inc     d
         dec     c
         jr      z, cg_dump_done
@@ -288,7 +288,7 @@ STRCMP_NOT_EQUAL:
 ; Preserves BC, DE, HL
 ; ==============================================================================
         .org    $0946
-        jp      PRNT
+        jp      PRNT_IMPL
 
         .org    $0949
         ; free
@@ -298,15 +298,15 @@ STRCMP_NOT_EQUAL:
 ; SP-1002 Public Entry ($0BB9 ADCN): Convert ASCII in A to display code in A
 ; ==============================================================================
         .org    $0BB9
-JP_ADCN:
-        jp      ADCN
+ADCN:
+        jp      ADCN_IMPL
 
 ; ==============================================================================
 ; SP-1002 Public Entry ($0BCE DACN): Convert display code in A to ASCII in A
 ; ==============================================================================
         .org    $0BCE
-JP_DACN:
-        jp      DISP_TO_ASCII_CONV
+DACN:
+        jp      DACN_IMPL
 
 ; ==============================================================================
 ; SP-1002 Internal Entry ($0DA6): Called before VRAM access - nothing to do in this implementation
