@@ -115,6 +115,8 @@ CMD_LOOP:
         ld      a, (de)
         cp      $0D
         jr      z, CMD_LOOP
+        cp      $1B
+        jr      z, CMD_LOOP
         ld      hl, CMD_I_LOVE_ITAGAKI
         call    STRCMP
         jr      z, RUN_I_LOVE_ITAGAKI
