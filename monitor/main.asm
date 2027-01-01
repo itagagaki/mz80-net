@@ -226,8 +226,6 @@ STRCMP_NOT_EQUAL:
 
 ; ------------------------------------------------------------------------------
 
-        include "keyboard.asm"
-
 ; ==============================================================================
 ; Clock Interrupt Handler
 ; ==============================================================================
@@ -285,6 +283,18 @@ STRCMP_NOT_EQUAL:
         include "screen.asm"
 
 ; ==============================================================================
+; SP-1002 Internal Entry ($0946): Control character output used by S-BASIC ($3CB6)
+; Input: A = control code (e.g., $16 for CLS)
+; Preserves BC, DE, HL
+; ==============================================================================
+        .org    $0946
+        jp      PRNT
+
+        .org    $0949
+        ; free
+        include "keyboard.asm"
+
+; ==============================================================================
 ; SP-1002 Public Entry ($0BB9 ADCN): Convert ASCII in A to display code in A
 ; ==============================================================================
         .org    $0BB9
@@ -299,11 +309,10 @@ JP_DACN:
         jp      DISP_TO_ASCII_CONV
 
 ; ==============================================================================
-; SP-1002 Internal Entry ($0DA6): Convert ASCII in A to display code in A
-; Preserves BC, DE, HL
+; SP-1002 Internal Entry ($0DA6): Called before VRAM access - nothing to do in this implementation
 ; ==============================================================================
         .org    $0DA6
-        JP      ADCN_ASCII
+        ret
 
 ; ==============================================================================
 ; SP-1002 Internal Entry ($0DB5): Write display code in A to VRAM at cursor position.

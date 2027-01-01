@@ -36,7 +36,6 @@
     #info-container {
       align-items: center;
       margin-top: 20px;
-      font-family: monospace;
       color: #88cc88;
     }
     #control {
@@ -64,6 +63,17 @@
       border-radius: 12px;
       box-shadow: 0 0 30px rgba(0, 255, 0, 0.12);
     }
+    .info-block {
+      margin-top: 12px;
+      margin-bottom: 12px;
+      padding: 10px;
+      border: 1px solid #33ff33;
+      border-radius: 8px;
+    }
+    ul.command-list {
+      padding-left: 10px;
+      list-style-type: none;
+    }
     .button {
       background: #1a2e1a;
       color: #33ff33;
@@ -73,21 +83,13 @@
       font-family: monospace;
     }
     .status {
-      margin-top: 12px;
+      margin-top: 8px;
       font-size: 14px;
       color: #88cc88;
     }
-    .info-block {
-      margin-top: 12px;
-      margin-bottom: 12px;
-      padding: 10px;
-      border: 1px solid #33ff33;
-      border-radius: 8px;
     #mzt-status {
-      margin-top: 12px;
-      font-family: monospace;
+      margin-top: 8px;
       font-size: 13px;
-    }
     }
   </style>
 </head>
@@ -140,12 +142,31 @@
 
     <div id="info-container">
       MZ80.NET-1002 Monitor ROM:<br />
+<!--
+      <div class="info-block">
+        Acceptable keys:<br />
+        <div style="margin-left: 10px;">
+          Alphabet/Numeric/Space/Enter<br />
+          <span style="font-family: Consolas; font-size: 13px;">+-*/=_,.;:!?@#$%&amp;&lt;&gt;[]()'&quot;\</span><br />
+          Backspace/(Shift+)Del/Ins<br />
+          (Shift+)Home/(Shift+)Esc<br />
+          *Ten-key pad not supported<br />
+          <code></code>
+        </div>
+      </div>
+-->
+      <div class="info-block">
+        Commands:
+        <ul class="command-list">
+          <li class="command">CG</li>
+          <li class="command">I LOVE ITAGAKI</li>
+        </ul>
+      </div>
       <div class="info-block">
         Not implemented yet:
         <ul>
           <li>LOAD command</li>
           <li>GOTO command</li>
-          <li>GETL quote mode</li>
           <li>CMT-Related monitor calls</li>
           <li>Some public entry points</li>
         </ul>
@@ -173,13 +194,13 @@
       <div class="info-block">
         Not implemented yet:
         <ul>
-          <li>Sound emulation</li>
-          <li>Timer emulation</li>
-          <li>Replacement of the CGROM</li>
-          <li>Virtual keyboard support</li>
+          <li>Timer and sound emulation</li>
+          <li>On-screen keyboard</li>
+          <li>EU(US) keyboard and CGROM</li>
+          <li>Loading CGROM</li>
         </ul>
       </div>
-      <div class="info-block" style="margin-top: 80px;text-align: center;">
+      <div class="info-block" style="margin-top: 50px;text-align: center;">
         <button class="button" onclick="window.location.href='https://itagaki.eek.jp/contact.php'">CONTACT</button>
       </div>
     </div>

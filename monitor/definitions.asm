@@ -13,9 +13,10 @@ DSPY            equ     $1172           ; Cursor Y position (0..24) (SP-1002 com
 LINE_LINK       equ     $1173           ; MANG: Line link table (25 bits)
 MANG_SIZE       equ     27              ; Size of the MANG
 FLASH           equ     $118E           ; Saved char at the cursor-position to restore the display character when the cursor changes from on to off (SP-1002 compatible)
-FLPST           equ     $118F           ; Absolute cursor address
+FLPST           equ     $118F           ; Absolute cursor address (SP-1002 compatible)
 FLSST           equ     $1191           ; Cursor flash status: 0 = cursor off, 1 = cursor on (SP-1002 compatible)
 FLSDT           equ     $1192           ; Character code of the cursor (SP-1002 compatible)
+STRGF           equ     $1193           ; Quote mode flag (SP-1002 compatible)
 AMPM            equ     $119B           ; AM/PM flag of the internal clock
 TIMFG           equ     $119C           ; Clock working flag ($F0: working)
 BUFFER          equ     $11A3           ; Line input buffer (SP-1002 compatible)

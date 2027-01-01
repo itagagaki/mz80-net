@@ -139,6 +139,8 @@ KEY_TABLE:
 GETL:
         push    bc
         push    hl
+        xor     a
+        ld      (STRGF), a              ; Reset quote mode
         ; Clear LINE_LINK for current DSPY (and DSPY-1 if >0) so previous output never links with new input
         ld      a, (DSPY)
         call    CLEAR_LINE_LINK_BIT
@@ -211,6 +213,29 @@ getl_process_set_repeat:
         jr      z, getl_cr
         cp      $1B                     ; BREAK (Shift+Escape)
         jr      z, getl_break
+        cp      $08
+        jr      z, getl_echo            ; DEL: Alaways edit even in quotes
+        cp      $22                     ; Quote (")
+        jr      nz, getl_check_quote
+        ; Toggle quote mode
+        ld      a, (STRGF)
+        xor     1
+        ld      (STRGF), a
+        ld      a, $22
+        jr      getl_echo
+
+getl_check_quote:
+        cp      $11
+        jr      c, getl_echo
+        cp      $19
+        jr      nc, getl_echo
+        ld      b, a
+        ld      a, (STRGF)
+        or      a
+        ld      a, b
+        jr      z, getl_echo
+        add     a, $b0
+getl_echo:
         call    PRNT                    ; Echo character
         jr      getl_loop
 
@@ -273,7 +298,7 @@ getl_cr_copy_loop:
         or      c
         jr      z, getl_cr_copy_done
         ld      a, (hl)
-        call    DISP_TO_ASCII_CONV
+        call    VRAM_TO_ASCII_CONV
         ld      (de), a                 ; Store converted ASCII character into buffer
         inc     de
         inc     hl

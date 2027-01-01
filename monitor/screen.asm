@@ -270,6 +270,22 @@ prntt_loop:
         ret
 
 ; ------------------------------------------------------------------------------
+prnt_ctl_home:
+        jp      HOME            ; then return
+
+prnt_ctl_cls:
+        jp      CLS             ; then return
+
+prnt_ctl_ins:
+        jp      INSERT_BLANK    ; then return
+
+prnt_ctl_del:
+        jp      BACKSPACE_CHAR  ; then return
+
+prnt_ctl_cr:
+        jp      LETNL           ; then return
+
+; ------------------------------------------------------------------------------
 ; PRNT ($0012): Print character in A (ASCII) at cursor position
 ; ------------------------------------------------------------------------------
 PRNT:
@@ -295,6 +311,11 @@ PRNT:
         jr      z, prnt_ctl_ins
         cp      $20
         ret     c                       ; Ignore other control codes
+        cp      $71
+        jr      c, prnt_conv_ascii
+        cp      $79
+        jr      c, PRNT_DISP
+prnt_conv_ascii:
         call    ADCN_ASCII              ; Convert ASCII ($20..$5F) to MZ-80K Display Code
 PRNT_DISP:
         push    bc
@@ -325,17 +346,13 @@ prnt_exit:
         pop     bc
         ret
 
-prnt_ctl_del:
-        jp      BACKSPACE_CHAR          ; then return
-
 prnt_ctl_right:
         call    SUSPEND_CURSOR
         ld      a, (DSPX)
         inc     a
         cp      40
         jr      c, prnt_ctl_save_x
-prnt_ctl_cr:
-        jp      LETNL                   ; then return
+        jr      prnt_ctl_cr
 
 prnt_ctl_left:
         call    SUSPEND_CURSOR
@@ -367,15 +384,6 @@ prnt_ctl_up:
 prnt_ctl_save_y:
         ld      (DSPY), a
         jr      prnt_ctl_cursor_moved
-
-prnt_ctl_home:
-        jp      HOME            ; then return
-
-prnt_ctl_cls:
-        jp      CLS             ; then return
-
-prnt_ctl_ins:
-        jp      INSERT_BLANK    ; then return
 
 prnt_ctl_left_wrap:
         ld      a, (DSPY)
@@ -554,6 +562,18 @@ adcn_lookup:
 
 adcn_ctrl:
         xor     a
+        ret
+
+; ------------------------------------------------------------------------------
+; VRAM_TO_ASCII_CONV: Convert MZ-80K Display Code in A to ASCII in A
+; Restores quoted control symbols ($C1..$C6 -> $11..$16)
+; ------------------------------------------------------------------------------
+VRAM_TO_ASCII_CONV:
+        cp      $C1
+        jr      c, DISP_TO_ASCII_CONV
+        cp      $C9
+        jr      nc, DISP_TO_ASCII_CONV
+        sub     $B0
         ret
 
 ; ------------------------------------------------------------------------------
