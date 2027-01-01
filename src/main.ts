@@ -36,15 +36,12 @@ async function bootstrap(): Promise<void> {
     throw new Error('Canvas #crt not found');
   }
   setScale(canvas, 4);
-  document.getElementById('scale-x1-btn')?.addEventListener('click', () => setScale(canvas, 1));
-  document.getElementById('scale-x2-btn')?.addEventListener('click', () => setScale(canvas, 2));
-  document.getElementById('scale-x3-btn')?.addEventListener('click', () => setScale(canvas, 3));
-  document.getElementById('scale-x4-btn')?.addEventListener('click', () => setScale(canvas, 4));
-  document.getElementById('scale-x5-btn')?.addEventListener('click', () => setScale(canvas, 5));
-  document.getElementById('scale-x6-btn')?.addEventListener('click', () => setScale(canvas, 6));
-  document.getElementById('scale-x7-btn')?.addEventListener('click', () => setScale(canvas, 7));
-  document.getElementById('scale-x8-btn')?.addEventListener('click', () => setScale(canvas, 8));
-  document.getElementById('scale-x9-btn')?.addEventListener('click', () => setScale(canvas, 9));
+  document.querySelectorAll<HTMLButtonElement>('button[data-scale]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const scale = Number(btn.dataset.scale);
+      setScale(canvas, scale);
+    });
+  });
   
   // 1. Load custom CGROM and the monitor ROM
   const cgrom = buildCgrom();
