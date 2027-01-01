@@ -118,8 +118,8 @@ KEY_TABLE:
         db      $00, $00, $00, $00, "[", ":", ";", "L"  ; Row 5: b4=[,b5=:,b6=;,b7=L
         db      $00, $00, $00, $00, "]", "/", ".", ","  ; Row 6: b4=],b5=/,b6=.,b7=,
         db      $00, $00, $00, $00, $00, $00, $00, $00  ; Row 7
-        db      $00, $00, $00, $11, $00, $00, $00, $00  ; Row 8
-        db      $0D, $00, $13, $00, " ", $15, $00, $08  ; Row 9: b0=CR,b4=SPC,b7=DEL
+        db      $00, $00, $00, $13, $00, $00, $00, $00  ; Row 8
+        db      $0D, $00, $11, $00, " ", $15, $00, $08  ; Row 9: b0=CR,b4=SPC,b7=DEL
 
         ; --- Shifted (Row 0..9, Bit 0..7) ---
         db      "('&%$#", $22, "!"              ; Row 0: b0=( .. b6=!, b7="
@@ -130,8 +130,8 @@ KEY_TABLE:
         db      $00, $00, $00, $00, "[", "*", "+", "L"  ; Row 5: b5=*, b6=+
         db      $00, $00, $00, $00, "]", "?", ">", "<"  ; Row 6: b5=?, b6=>, b7=<
         db      $00, $00, $00, $00, $00, $00, $00, $00  ; Row 7
-        db      $00, $00, $00, $12, $00, $00, $00, $1B  ; Row 8
-        db      $0D, $00, $14, $00, " ", $16, $00, $18  ; Row 9
+        db      $00, $00, $00, $14, $00, $00, $00, $1B  ; Row 8
+        db      $0D, $00, $12, $00, " ", $16, $00, $18  ; Row 9
 
 ; ------------------------------------------------------------------------------
 ; Implementation for GETL ($0003): Read a line into buffer pointed by DE, terminated by $0D
@@ -213,8 +213,6 @@ getl_process_set_repeat:
         jr      z, getl_cr
         cp      $1B                     ; BREAK (Shift+Escape)
         jr      z, getl_break
-        cp      $08
-        jr      z, getl_echo            ; DEL: Alaways edit even in quotes
         cp      $22                     ; Quote (")
         jr      nz, getl_check_quote
         ; Toggle quote mode

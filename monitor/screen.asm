@@ -295,14 +295,14 @@ PRNT_IMPL:
         jr      z, prnt_ctl_del
         cp      $0D                     ; CR -> newline
         jr      z, prnt_ctl_cr
-        cp      $11                     ; Right
-        jr      z, prnt_ctl_right
-        cp      $12                     ; Left
-        jr      z, prnt_ctl_left
-        cp      $13                     ; Down
+        cp      $11                     ; Down
         jr      z, prnt_ctl_down
-        cp      $14                     ; Up
+        cp      $12                     ; Up
         jr      z, prnt_ctl_up
+        cp      $13                     ; Right
+        jr      z, prnt_ctl_right
+        cp      $14                     ; Left
+        jr      z, prnt_ctl_left
         cp      $15                     ; HOME
         jr      z, prnt_ctl_home
         cp      $16                     ; CLS -> clear screen
