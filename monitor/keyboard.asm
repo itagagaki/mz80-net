@@ -150,37 +150,62 @@ getl_loop:
         call    BLINK_STEP              ; Blink cursor while waiting
         call    GETKY
         ld      c, a
-        ld      hl, LAST_KEY
-        cp      (hl)
+        ld      a, (LAST_KEY)
+        cp      c
         jr      nz, getl_new_key
         or      a
         jr      z, getl_loop            ; No key pressed -> continue
-        ld      a, (REPEAT_CNT)
-        or      a
+        ; C: Key code
+        ld      hl, REPEAT_CNT
+        ld      a, (hl)
+        inc     hl
+        or      (hl)
         jr      z, getl_repeat
-        dec     a
-        ld      (REPEAT_CNT), a
+        ld      b, (hl)
+        dec     hl
+        ld      c, (hl)
+        dec     bc
+        ld      (hl), c
+        inc     hl
+        ld      (hl), b
         jr      getl_loop
 
 getl_repeat:
+        ; C: Key code
         ld      a, c
         cp      $0D                     ; Do NOT auto-repeat Enter (CR)
         jr      z, getl_loop
         cp      $1B                     ; Do NOT auto-repeat BREAK
-        jr      z, getl_loop 
-        ld      a, REPEAT_DELAY_2
-        ld      (REPEAT_CNT), a
-        ld      a, c
+        jr      z, getl_loop
+        ld      c, REPEAT_DELAY_2
         jr      getl_process
 
 getl_new_key:
-        ld      a, REPEAT_DELAY_1
-        ld      (REPEAT_CNT), a
+        ; C: Key code
         ld      a, c
-        ld      (hl), a                 ; Save new key state
+        ld      (LAST_KEY), a           ; Save new key state
         or      a
         jr      z, getl_loop            ; Key released (A = 0) -> continue
+        ld      c, REPEAT_DELAY_1
 getl_process:
+        ; A: Key code, C: Repeat delay
+        ld      b, 0
+        cp      $20
+        jr      c, getl_process_set_repeat
+        ; If the key code is >= $20 (a printable character), double the repeat delay, as it's faster than control characters on PRNT. (暫定)
+        push    af
+        ld      a, c
+        add     a, c
+        ld      c, a
+        ld      a, b
+        adc     a, 0
+        ld      b, a
+        pop     af
+getl_process_set_repeat:
+        ld      hl, REPEAT_CNT
+        ld      (hl), c
+        inc     hl
+        ld      (hl), b
         ; Check special keys
         cp      $0D                     ; CR (Enter)
         jr      z, getl_cr

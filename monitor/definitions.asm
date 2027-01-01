@@ -21,11 +21,12 @@ TIMFG           equ     $119C           ; Clock working flag ($F0: working)
 BUFFER          equ     $11A3           ; Line input buffer (SP-1002 compatible)
 BUFFER_SIZE     equ     81              ; Size of the line input buffer
 
-BLINK_CNT       equ     $118B           ; Frame counter for blink
-LAST_KEY        equ     $118C           ; Previous key code for edge detection
-REPEAT_CNT      equ     $118D           ; Repeat counter for key repeat handling
+BLINK_CNT       equ     $118A           ; Frame counter for blink
+LAST_KEY        equ     $118B           ; Previous key code for edge detection
+REPEAT_CNT      equ     $118C           ; Repeat counter for key repeat handling (2B)
 
 ; Definitions
 CURSOR_CODE     equ     $EF             ; $EF: Negative checkered pattern block cursor display code
-REPEAT_DELAY_1  equ     30              ; Delay before key repeat starts (in frames)
-REPEAT_DELAY_2  equ     5               ; Delay between repeated keys (in frames)
+BLINK_INTERVAL  equ     200             ; Blink interval for the cursor
+REPEAT_DELAY_1  equ     200             ; Delay before key repeat starts
+REPEAT_DELAY_2  equ     30              ; Delay between repeated keys

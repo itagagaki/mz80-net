@@ -6,24 +6,14 @@
 ; ------------------------------------------------------------------------------
 BLINK_STEP:
         push    af
-        ; Wait until /VBLK becomes 1 (active display)
-wait_vblk_high:
-        ld      a, (PORT_C)
-        bit     7, a
-        jr      z, wait_vblk_high
-        ; Wait until /VBLK becomes 0 (vertical blanking start)
-wait_vblk_low:
-        ld      a, (PORT_C)
-        bit     7, a
-        jr      nz, wait_vblk_low
-
-        ; Increment frame counter
+        push    bc
+        ; Count down to blink
         ld      a, (BLINK_CNT)
         or      a
         jr      z, blink_toggle
         dec     a
         ld      (BLINK_CNT), a
-        jr      blink_done
+        jr      blink_step_exit
 
 blink_toggle:
         ld      (BLINK_CNT), a
@@ -31,10 +21,11 @@ blink_toggle:
         or      a
         jr      nz, blink_turn_off
         call    CURSOR_ON
-        jr      blink_done
+        jr      blink_step_exit
 blink_turn_off:
         call    CURSOR_OFF
-blink_done:
+blink_step_exit:
+        pop     bc
         pop     af
         ret
 
@@ -149,7 +140,7 @@ CURSOR_ON:
         ld      a, 1                    ; Mark cursor as visible
 cursor_reload:
         ld      (FLSST), a
-        ld      a, 30                   ; Reload 30 frames (~0.5s blink interval)
+        ld      a, BLINK_INTERVAL
         ld      (BLINK_CNT), a
 cursor_exit:
         pop     hl
