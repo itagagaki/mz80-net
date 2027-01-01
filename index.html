@@ -39,6 +39,12 @@
       font-family: monospace;
       color: #88cc88;
     }
+    #control {
+      display: flex;
+      flex-direction: row;
+      align-content: space-between;
+      gap: 20px;
+    }
     #crt-control {
       display: flex;
       flex-direction: row;
@@ -91,16 +97,25 @@
 
     <div id="emulator-container">
 
-      <div id="crt-control">
-          <button data-scale="1" class="button">1x</button>
-          <button data-scale="2" class="button">2x</button>
-          <button data-scale="3" class="button">3x</button>
-          <button data-scale="4" class="button">4x</button>
-          <button data-scale="5" class="button">5x</button>
-          <button data-scale="6" class="button">6x</button>
-          <button data-scale="7" class="button">7x</button>
-          <button data-scale="8" class="button">8x</button>
-          <button data-scale="9" class="button">9x</button>
+      <div id="control">
+        <div id="crt-control">
+            CRT:
+            <button data-scale="1" class="button">1x</button>
+            <button data-scale="2" class="button">2x</button>
+            <button data-scale="3" class="button">3x</button>
+            <button data-scale="4" class="button">4x</button>
+            <button data-scale="5" class="button">5x</button>
+            <button data-scale="6" class="button">6x</button>
+            <button data-scale="7" class="button">7x</button>
+            <button data-scale="8" class="button">8x</button>
+            <button data-scale="9" class="button">9x</button>
+        </div>
+        <div id="clock-control">
+            CPU:
+            <button data-clock="2000000" class="button">2MHz</button>
+            <button data-clock="4000000" class="button">4MHz</button>
+            <button data-clock="10000000" class="button">10MHz</button>
+        </div>
       </div>
 
       <!-- CRT bezel and canvas for the emulator display -->

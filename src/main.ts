@@ -4,12 +4,22 @@ import { TestHal } from './core/test-hal.js';
 import { CrtRenderer } from './ui/crt-renderer.js';
 import { loadMztBlock, MztBlock, parseMztBlocks } from './core/mzt-loader.js';
 
-const CPU_CLOCK_HZ = 2_000_000; // MZ-80K: 2.0 MHz
-const FPS = 60;
-const TSTATES_PER_FRAME = Math.floor(CPU_CLOCK_HZ / FPS);
-
 const VRAM_START = 0xd000;
 const VRAM_SIZE = 40 * 25;
+
+let CPU_CLOCK_HZ = 2_000_000;
+
+function setClock(clockHz: number): void {
+  CPU_CLOCK_HZ = clockHz;
+  document.querySelectorAll<HTMLButtonElement>('button[data-clock]').forEach((btn) => {
+    btn.blur();
+    btn.style.borderWidth = Number(btn.dataset.clock) === clockHz ? '2px' : '1px';
+  });
+  const statusEl = document.getElementById('status');
+  if (statusEl) {
+    statusEl.textContent = `MZ-80K Running (${(clockHz / 1_000_000).toFixed(1)} MHz)`;
+  }
+}
 
 function setScale(canvas: HTMLCanvasElement, scale: number): void {
   const dpr = window.devicePixelRatio || 1;
@@ -18,13 +28,10 @@ function setScale(canvas: HTMLCanvasElement, scale: number): void {
   // Set the CSS logical size by calculating back from the physical size (resulting in an exact integer multiple of physical pixels).
   canvas.style.width = `${physicalW / dpr}px`;
   canvas.style.height = `${physicalH / dpr}px`;
-  for (let i = 1; i <= 9; i++) {
-    const btn = document.getElementById(`scale-x${i}-btn`);
-    if (btn) {
-      btn.blur();
-      btn.style.borderWidth = i === scale ? '2px' : '1px';
-    }
-  }
+  document.querySelectorAll<HTMLButtonElement>('button[data-scale]').forEach((btn) => {
+    btn.blur();
+    btn.style.borderWidth = Number(btn.dataset.scale) === scale ? '2px' : '1px';
+  });
 }
 
 async function bootstrap(): Promise<void> {
@@ -66,6 +73,14 @@ async function bootstrap(): Promise<void> {
     e.preventDefault();
     // console.log('UP:', { code: e.code, key: e.key, shift: e.shiftKey });
     hal.keyUp(e.code);
+  });
+
+  setClock(2_000_000);  // Set CPU clock to 2.0 MHz
+  document.querySelectorAll<HTMLButtonElement>('button[data-clock]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const clock = Number(btn.dataset.clock);
+      setClock(clock);
+    });
   });
 
   if (statusEl) {
@@ -190,19 +205,27 @@ async function bootstrap(): Promise<void> {
     if (mztStatusEl) mztStatusEl.textContent = 'Reset to $0000';
   });
 
-  // 3. 60fps main loop
-  let targetTStates = 0;
+  document.getElementById('clock-2mhz-btn')?.addEventListener('click', () => setClock(2_000_000));
+  document.getElementById('clock-4mhz-btn')?.addEventListener('click', () => setClock(4_000_000));
+  document.getElementById('clock-10mhz-btn')?.addEventListener('click', () => setClock(10_000_000));
 
-  function frame(): void {
-    targetTStates += TSTATES_PER_FRAME;
+  // 3. main loop
+  let lastTime: number | null = null;
+  let targetTStates = hal.tStateCount;
+  function frame(now: number): void {
+    if (lastTime === null) lastTime = now;
+    // タブ非アクティブ復帰時の急激なジャンプを防ぐため最大 50ms に制限
+    const dt = Math.min(now - lastTime, 50);
+    lastTime = now;
+    targetTStates += dt * (CPU_CLOCK_HZ / 1000);
 
-     // For debugging purposes
+    // For debugging purposes
     const recentPcs: string[] = [];
     let prevPc = 0;
 
     while (hal.tStateCount < targetTStates && !cpu.regs.halted) {
       // Debug
-      if (userProgramRunning) {
+      if (false && userProgramRunning) {
         const pc = cpu.regs.pc;
         if (recentPcs.length > 25) recentPcs.shift();
         recentPcs.push('$' + pc.toString(16).toUpperCase().padStart(4, '0'));
@@ -217,7 +240,6 @@ async function bootstrap(): Promise<void> {
     // Extract and render the VRAM ($D000 - $D3E7)
     const vram = hal.memory.subarray(VRAM_START, VRAM_START + VRAM_SIZE);
     renderer.render(vram, cgrom);
-
     requestAnimationFrame(frame);
   }
 
