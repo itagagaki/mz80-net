@@ -83,6 +83,7 @@ SNDTMR3:
         nop
         nop
 
+; ------------------------------------------------------------------------------
         .org $0080
 MSTART_IMPL:
         di
@@ -105,8 +106,8 @@ MSTART_IMPL:
         call    CLS             ; Clear screen & initialize cursor (0,0)
         ld      de, MSG_BANNER
         call    MSG_IMPL        ; Display banner
-        call    LETNL_IMPL
-CMD_LOOP:
+MON_LOOP:
+        call    NL_IMPL
         ld      a, '*'          ; Print prompt '*'
         call    PRNT_IMPL
         ld      de, BUFFER
@@ -114,70 +115,66 @@ CMD_LOOP:
         call    SKIP_PROMPT
         ld      a, (de)
         cp      $0D
-        jr      z, CMD_LOOP
+        jr      z, MON_LOOP
         cp      $1B
-        jr      z, CMD_LOOP
-        ld      hl, CMD_I_LOVE_ITAGAKI
+        jr      z, MON_LOOP
+        ld      hl, CMD_I_LOVE_ITAGAKI_STR
         call    STRCMP
-        jr      z, RUN_I_LOVE_ITAGAKI
-        ld      hl, CMD_CG
+        jr      z, EXEC_I_LOVE_ITAGAKI
+        ld      hl, CMD_CG_STR
         call    STRCMP
-        jr      z, RUN_CG
-        ld      de, MSG_UNDER_CONSTRUCTION
+        jr      z, EXEC_CG
+        ld      de, MSG_WHAT
         call    MSG_IMPL
-        call    LETNL_IMPL
-        jr      CMD_LOOP
+        jr      MON_LOOP
 
-RUN_I_LOVE_ITAGAKI:
+; ------------------------------------------------------------------------------
+EXEC_I_LOVE_ITAGAKI:
         ld      de, MSG_THANK_YOU
         call    MSG_IMPL
-        call    LETNL_IMPL
-        jr      CMD_LOOP
+        jr      MON_LOOP
 
-RUN_CG:
+; ------------------------------------------------------------------------------
+EXEC_CG:
         push    de
         ld      d, 0
         ld      e, 24
         ld      c, 16
-cg_dump_loop_row:
+cg_loop_row:
         call    CURSOR_OFF
         ld      hl, (FLPST)
         ld      b, 16
-cg_dump_loop_col:
+cg_loop_col:
         ld      a, d
         ld      (hl), a
         add     a, $10
         ld      d, a
         inc     hl
-        djnz    cg_dump_loop_col
+        djnz    cg_loop_col
         call    LETNL_IMPL
         inc     d
         dec     c
-        jr      z, cg_dump_done
+        jr      z, cg_done
         ld      a, d
         ld      d, 0
         add     hl, de
         ld      d, a
-        jr      cg_dump_loop_row
-cg_dump_done:
+        jr      cg_loop_row
+cg_done:
         pop     de
-        jr      CMD_LOOP
+        jr      MON_LOOP
 
 ; ------------------------------------------------------------------------------
-BIT_TABLE:
-        .db     $01, $02, $04, $08, $10, $20, $40, $80
+BIT_TABLE:              .db     $01, $02, $04, $08, $10, $20, $40, $80
 
 ; ------------------------------------------------------------------------------
-MSG_BANNER:
-        .db     "**  MONITOR MZ80.NET-1002  **", $0D
-MSG_UNDER_CONSTRUCTION:
-        .db     "SORRY, UNDER CONSTRUCTION", $0D
-MSG_THANK_YOU:
-        .db     "THANK YOU!", $0D
-CMD_I_LOVE_ITAGAKI:
-        .db     "I LOVE ITAGAKI", $0D
-CMD_CG:
-        .db     "CG", $0D
+CMD_I_LOVE_ITAGAKI_STR: .db     "I LOVE ITAGAKI", $0D
+CMD_CG_STR:             .db     "CG", $0D
+
+; ------------------------------------------------------------------------------
+MSG_BANNER:             .db     "**  MONITOR MZ80.NET-1002  **", $0D
+MSG_WHAT:               .db     "?", $0D
+MSG_THANK_YOU:          .db     "THANK YOU!", $0D
 
 ; ------------------------------------------------------------------------------
 SKIP_PROMPT:
@@ -224,8 +221,6 @@ STRCMP_NOT_EQUAL:
         pop     hl
         ret
 
-; ------------------------------------------------------------------------------
-
 ; ==============================================================================
 ; Clock Interrupt Handler
 ; ==============================================================================
@@ -233,89 +228,74 @@ STRCMP_NOT_EQUAL:
         ei
         reti
 
+; ==============================================================================
+; SP-1002 Internal (semi-public) Hex Print Routines ($038A / $03C3 / $0410 / $041F)
+; ==============================================================================
         .org    $03BA
+PRTHL:
+        jp      PRTHL_IMPL
+
+        .org    $03C3
+PRTHX:
+        jp      PRTHX_IMPL
+
+        .org    $0410
+HLHEX:
+        jp      HLHEX_IMPL
+
+        .org    $041F
+_2HEX:
+        jp      TWOHEX_IMPL
+
 ; ==============================================================================
-; SP-1002 Public Hex Print Routines ($038A / $03C3 / $0410 / $041F)
-; ==============================================================================
-;         .org    $03BA
-; PRTHL:
-;         ld      a, h
-;         call    PRTHX
-;         ld      a, l
-;         call    PRTHX
-;         ret
-
-;         .org    $03C3
-; PRTHX:
-;         push    af
-;         rrca
-;         rrca
-;         rrca
-;         rrca
-;         call    prthx_nibble
-;         pop     af
-; prthx_nibble:
-;         and     $0F
-;         add     a, $30
-;         cp      $3A
-;         jr      c, prthx_out
-;         add     a, $07                  ; 'A'..'F' ($41..$46)
-; prthx_out:
-;         jp      PRNT                    ; Output via PRNT)
-
-;         .org    $0410
-; HLHEX:
-;         ret
-
-;         .org    $041F
-; _2HEX:
-;         ret
-
-
         .org    $0430
         ; free
 
+; ==============================================================================
         .org    $05A0
         ; public routines
 
+; ==============================================================================
         .org    $05B0
         ; free
         include "screen.asm"
 
 ; ==============================================================================
-; SP-1002 Internal Entry ($0946): Control character output used by S-BASIC ($3CB6)
+; SP-1002 Internal (semi-public) Entry ($0946): Control character output used by S-BASIC ($3CB6)
 ; Input: A = control code (e.g., $16 for CLS)
 ; Preserves BC, DE, HL
 ; ==============================================================================
         .org    $0946
         jp      PRNT_IMPL
 
+; ==============================================================================
         .org    $0949
         ; free
         include "keyboard.asm"
+        include "hex_utils.asm"
 
 ; ==============================================================================
-; SP-1002 Public Entry ($0BB9 ADCN): Convert ASCII in A to display code in A
+; SP-1002 Internal (semi-public) Entry ($0BB9 ADCN): Convert ASCII in A to display code in A
 ; ==============================================================================
         .org    $0BB9
 ADCN:
         jp      ADCN_IMPL
 
 ; ==============================================================================
-; SP-1002 Public Entry ($0BCE DACN): Convert display code in A to ASCII in A
+; SP-1002 Internal (semi-public) Entry ($0BCE DACN): Convert display code in A to ASCII in A
 ; ==============================================================================
         .org    $0BCE
 DACN:
         jp      DACN_IMPL
 
 ; ==============================================================================
-; SP-1002 Internal Entry ($0DA6): Called before VRAM access - nothing to do in this implementation
+; SP-1002 Internal (semi-public) Entry ($0DA6): Called before VRAM access - nothing to do in this implementation
 ; ==============================================================================
         .org    $0DA6
         ret
 
 ; ==============================================================================
-; SP-1002 Internal Entry ($0DB5): Write display code in A to VRAM at cursor position.
+; SP-1002 Internal (semi-public) Entry ($0DB5): Write display code in A to VRAM at cursor position.
 ; Preserves BC, DE, HL
 ; ==============================================================================
         .org    $0DB5
@@ -325,14 +305,14 @@ DACN:
         ret
 
 ; ==============================================================================
-; SP-1002 Internal Entry
+; SP-1002 Internal (semi-public) Entry
 ; Returns: HL = address of the current cursor position
 ; ==============================================================================
         .org    $0DDC
         jp      UPDATE_CURSOR_ADDR
 
 ; ==============================================================================
-; SP-1002 Internal Entry
+; SP-1002 Internal (semi-public) Entry
 ; Returns: HL = address of the current cursor position
 ; ==============================================================================
         .org    $0FB1
