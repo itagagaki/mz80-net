@@ -103,6 +103,8 @@ MSTART_IMPL:
         xor     a
         ld      (FLSST), a      ; Initialize cursor flash status
         ld      (LAST_KEY), a   ; Initialize previous key code for edge detection
+        ld      hl, $1000
+        ld      (MEMADDR), hl
         call    CLS             ; Clear screen & initialize cursor (0,0)
         ld      de, MSG_BANNER
         call    MSG_IMPL        ; Display banner
@@ -119,11 +121,14 @@ MON_LOOP:
         cp      $1B
         jr      z, MON_LOOP
         ld      hl, CMD_I_LOVE_ITAGAKI_STR
-        call    STRCMP
+        call    CMD_MATCH
         jr      z, EXEC_I_LOVE_ITAGAKI
         ld      hl, CMD_CG_STR
-        call    STRCMP
+        call    CMD_MATCH
         jr      z, EXEC_CG
+        ld      hl, CMD_D_STR
+        call    CMD_MATCH
+        jr      z, EXEC_DUMP
         ld      de, MSG_WHAT
         call    MSG_IMPL
         jr      MON_LOOP
@@ -165,11 +170,56 @@ cg_done:
         jr      MON_LOOP
 
 ; ------------------------------------------------------------------------------
+EXEC_DUMP:
+        call    PARSE_ADDR
+        jr      c, dump_start
+        ld      (MEMADDR), hl
+dump_start:
+        ld      b, 8
+dump_loop_row:
+        push    bc
+        call    NL_IMPL
+        ld      hl, (MEMADDR)
+        call    PRTHL_IMPL
+        ld      a, ':'
+        call    PRNT_IMPL
+        ld      de, DUMP_ROW_BUF
+        ld      bc, 8
+        ldir
+        ld      (MEMADDR), hl
+        ld      hl, DUMP_ROW_BUF
+        ld      b, 8
+dump_loop_hex:
+        ld      a, (hl)
+        call    PRTHX_IMPL
+        call    PRNTS_IMPL
+        inc     hl
+        djnz    dump_loop_hex
+        ld      hl, DUMP_ROW_BUF
+        ld      b, 8
+dump_loop_ascii:
+        ld      a, (hl)
+        bit     7, a
+        jr      nz, dump_loop_ascii_non_printable
+        cp      $20
+        jr      nc, dump_loop_ascii_print
+dump_loop_ascii_non_printable:
+        ld      a, '.'
+dump_loop_ascii_print:
+        call    PRNT_IMPL
+        inc     hl
+        djnz    dump_loop_ascii
+        pop     bc
+        djnz    dump_loop_row
+
+        jp      MON_LOOP
+; ------------------------------------------------------------------------------
 BIT_TABLE:              .db     $01, $02, $04, $08, $10, $20, $40, $80
 
 ; ------------------------------------------------------------------------------
-CMD_I_LOVE_ITAGAKI_STR: .db     "I LOVE ITAGAKI", $0D
-CMD_CG_STR:             .db     "CG", $0D
+CMD_I_LOVE_ITAGAKI_STR: .db     "I LOVE ITAGAKI", 0
+CMD_CG_STR:             .db     "CG", 0
+CMD_D_STR:              .db     "D", 0
 
 ; ------------------------------------------------------------------------------
 MSG_BANNER:             .db     "**  MONITOR MZ80.NET-1002  **", $0D
@@ -179,47 +229,64 @@ MSG_THANK_YOU:          .db     "THANK YOU!", $0D
 ; ------------------------------------------------------------------------------
 SKIP_PROMPT:
         ; Skip prompt and leading spaces from the string at DE
-        push    hl
-        ex      de, hl
-        ld      a, (hl)
+        ld      a, (de)
         cp      '*'
-        jr      nz, skip_leading
-        inc     hl
-skip_leading:
-        ld      a, (hl)
+        jr      nz, SKIP_SPACES
+        inc     de
+SKIP_SPACES:
+        ld      a, (de)
         cp      ' '
-        jr      nz, skip_done
+        ret     nz
+        inc     de
+        jr      SKIP_SPACES
+
+; ------------------------------------------------------------------------------
+CMD_MATCH:
+        ; Compare strings at HL and DE
+        ; Returns Z flag set if equal, NZ if not
+        push    de
+cmd_match_loop:
+        ld      a, (hl)
+        or      a
+        ld      b, a
+        ld      a, (de)
+        jr      z, cmd_match_check_delimiter
+        cp      b
+        jr      nz, cmd_match_not_equal
+        cp      $0D
+        jr      z, cmd_match_not_equal
         inc     hl
-        jr      skip_leading
-skip_done:
-        ex      de, hl
-        pop     hl
+        inc     de
+        jr      cmd_match_loop
+
+cmd_match_check_delimiter:
+        or      a
+        jr      z, cmd_matched
+        cp      $0D
+        jr      z, cmd_matched
+        cp      ' '
+        jr      z, cmd_matched
+        cp      '$'
+        jr      z, cmd_matched
+cmd_match_not_equal:
+        pop     de      ; restore original DE
+        ret
+
+cmd_matched:
+        pop     bc      ; discard saved DE, keep advanced DE
         ret
 
 ; ------------------------------------------------------------------------------
-STRCMP:
-        ; Compare strings at HL and DE
-        ; Returns Z flag set if equal, NZ if not
-        push    hl
-        push    de
-STRCMP_LOOP:
-        ld      a, (hl)
-        ex      de, hl
-        ld      b, (hl)
-        ex      de, hl
-        cp      b
-        jr      nz, STRCMP_NOT_EQUAL
-        inc     hl
-        inc     de
-        cp      $0D
-        jr      nz, STRCMP_LOOP
-        pop     de
-        pop     hl
-        ret
-STRCMP_NOT_EQUAL:
-        pop     de
-        pop     hl
-        ret
+; PARSE_ADDR: Skip spaces, consume optional '$', and parse 4 hex digits via HLHEX
+; ------------------------------------------------------------------------------
+PARSE_ADDR:
+        call    SKIP_SPACES
+        ld      a, (de)
+        cp      '$'
+        jr      nz, parse_addr_hex
+        inc     de                      ; Skip optional '$'
+parse_addr_hex:
+        jp      HLHEX_IMPL
 
 ; ==============================================================================
 ; Clock Interrupt Handler

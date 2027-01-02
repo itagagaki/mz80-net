@@ -21,7 +21,9 @@ AMPM            equ     $119B           ; AM/PM flag of the internal clock
 TIMFG           equ     $119C           ; Clock working flag ($F0: working)
 BUFFER          equ     $11A3           ; Line input buffer (SP-1002 compatible)
 BUFFER_SIZE     equ     81              ; Size of the line input buffer
+DUMP_ROW_BUF    equ     BUFFER + BUFFER_SIZE - 8
 
+MEMADDR         equ     $1188           ; Memory address to dump/edit
 BLINK_CNT       equ     $118A           ; Frame counter for blink
 LAST_KEY        equ     $118B           ; Previous key code for edge detection
 REPEAT_CNT      equ     $118C           ; Repeat counter for key repeat handling (2B)
