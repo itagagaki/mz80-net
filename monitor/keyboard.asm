@@ -70,13 +70,6 @@ calc_key_idx:
         add     a, e
         add     a, c
 
-        ; Index = Row * 8 + Bit
-        ld      a, b
-        add     a, a
-        add     a, a
-        add     a, a
-        add     a, e
-        add     a, c
         ld      l, a
         ld      h, $00
         ld      de, KEY_TABLE
